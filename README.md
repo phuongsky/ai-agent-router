@@ -21,11 +21,11 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr search --query "
 # 4. Tự lưu một requirement bằng tay
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr save --module students --title "Thêm ngày sinh" --criteria "Hiển thị ngày sinh dd/mm/yyyy" --criteria "Cho phép lọc theo năm sinh"
 
-# 5. Quét cấu trúc codebase dự án để phát hiện module
+# 5. Quét cấu trúc codebase dự án để tự phát hiện module (lưu vào .requirement-router/new_modules.json)
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr scan
 
-# 6. Đăng ký thêm module vào cấu hình từ file JSON (thêm --dry-run nếu muốn xem trước)
-uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules --modules-file new_modules.json
+# 6. Đăng ký thêm module vào cấu hình (tự động đọc .requirement-router/new_modules.json, thêm --dry-run nếu muốn xem trước)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules
 ```
 
 ---

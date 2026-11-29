@@ -141,7 +141,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json_flag(scan_p)
 
     add_mod_p = sub.add_parser("add-modules", help="Register new modules in .requirement-router/modules.json")
-    add_mod_p.add_argument("--modules-file", required=True, help="Path to JSON file with module definitions (or '-' for stdin)")
+    add_mod_p.add_argument(
+        "--modules-file",
+        nargs="?",
+        default="new_modules.json",
+        help="Path to JSON file with module definitions (default: .requirement-router/new_modules.json, or '-' for stdin)",
+    )
     add_mod_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     add_mod_p.add_argument("--dry-run", action="store_true", help="Validate and report, write nothing")
     _add_json_flag(add_mod_p)
@@ -226,10 +231,36 @@ def _handle_scan(args: argparse.Namespace) -> dict[str, Any]:
 
 def _handle_add_modules(args: argparse.Namespace) -> dict[str, Any]:
     project = _resolve_project(args.project)
-    if args.modules_file == "-":
+    root = Path(project["root"]).resolve()
+    config_dir = root / core.CONFIG_NAME
+
+    modules_file_arg = getattr(args, "modules_file", None)
+    if modules_file_arg == "-":
         raw = sys.stdin.read()
     else:
-        mf_path = Path(args.modules_file).expanduser().resolve()
+        target_name = modules_file_arg if modules_file_arg else "new_modules.json"
+        target_path = Path(target_name)
+
+        if target_path.is_absolute():
+            mf_path = target_path
+        else:
+            candidate_config = (
+                config_dir / target_path.name
+                if target_path.parent == Path(".")
+                else config_dir / target_path
+            )
+            candidate_cwd = (Path.cwd() / target_path).resolve()
+            candidate_root = (root / target_path).resolve()
+
+            if candidate_config.is_file():
+                mf_path = candidate_config
+            elif candidate_cwd.is_file():
+                mf_path = candidate_cwd
+            elif candidate_root.is_file():
+                mf_path = candidate_root
+            else:
+                mf_path = config_dir / target_path.name
+
         if not mf_path.is_file():
             raise core.RouterError(f"Modules file does not exist: {mf_path}")
         raw = mf_path.read_text(encoding="utf-8")

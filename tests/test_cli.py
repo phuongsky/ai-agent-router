@@ -498,6 +498,28 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(len(payload["data"]["rejected"]), 1)
         self.assertEqual(payload["data"]["rejected"][0]["code"], "ALIAS_CONFLICT")
 
+        # When new_modules.json is missing, error message points to .requirement-router/new_modules.json
+        rc, payload, _ = self.run_cli(
+            ["add-modules", "--project", "demo-crm", "--modules-file", "missing_modules.json"]
+        )
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        expected_missing = str(self.project_dir / ".requirement-router" / "missing_modules.json")
+        self.assertIn(expected_missing, payload["error"]["message"])
+
+        # Auto-discovery of new_modules.json inside .requirement-router
+        auto_file = self.project_dir / ".requirement-router" / "new_modules.json"
+        auto_file.write_text(
+            json.dumps([{"id": "bookings", "name": "Bookings", "file": ".requirement-router/requirements/bookings/b.md", "aliases": ["bookings"]}]),
+            encoding="utf-8",
+        )
+        rc, payload, _ = self.run_cli(
+            ["add-modules", "--project", "demo-crm"]
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["added"], ["bookings"])
+
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()
         existing_pp = env.get("PYTHONPATH", "")

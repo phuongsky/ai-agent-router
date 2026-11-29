@@ -438,6 +438,7 @@ arr scan [--project PROJECT_ID] [--max-depth N] [--max-entries N] [--json]
 - Respects `.gitignore` plus a built-in ignore list (`.git`, `node_modules`, `vendor`, `dist`, `build`, `.next`, `target`, `bin`, `obj`, `__pycache__`, `.venv`, `.idea`, `.vscode`, caches).
 - Always skips `.env*`, `*.pem`, `*.key`, `id_rsa*`, `credentials*`, `secrets*`.
 - Does not follow symlinks that leave the project root.
+- Automatically infers candidate business modules from models and features, saving draft module definitions to `.requirement-router/new_modules.json`.
 
 **Example:**
 
@@ -460,6 +461,15 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr scan --json
   "model_files": ["app/Models/Order.php"],
   "route_files": ["routes/web.php"],
   "docs": ["README.md", "docs/overview.md"],
+  "new_modules_file": ".requirement-router/new_modules.json",
+  "generated_modules": [
+    {
+      "id": "orders",
+      "name": "Orders",
+      "file": ".requirement-router/requirements/orders/orders-requirement.md",
+      "aliases": ["orders", "order", "đơn hàng", "don hang"]
+    }
+  ],
   "truncated": false
 }
 ```
@@ -475,14 +485,14 @@ Append-only registration of new modules in the project's `.requirement-router/mo
 **Syntax:**
 
 ```bash
-arr add-modules (--modules-file PATH | --modules-file -) [--project PROJECT_ID] [--dry-run] [--json]
+arr add-modules [[--modules-file] PATH] [--project PROJECT_ID] [--dry-run] [--json]
 ```
 
 **Options:**
 
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
-| `--modules-file PATH` | Yes | — | JSON file with `{"modules": [{id, name, file, aliases}]}`. `-` reads stdin. Preferred for cross-shell safety. |
+| `--modules-file PATH` | No | `.requirement-router/new_modules.json` | JSON file with `{"modules": [{id, name, file, aliases}]}`. If omitted or given as `new_modules.json`, automatically looks inside `.requirement-router/`. Use `-` for stdin. |
 | `--project PROJECT_ID` | No | Auto-detected from CWD | Target project when not resolvable from CWD. |
 | `--dry-run` | No | `false` | Validate and report without writing to disk. |
 | `--json` | No | Enabled | Emit JSON envelope. |

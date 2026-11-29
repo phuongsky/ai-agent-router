@@ -60,7 +60,7 @@ Do **not** run discovery on every requirement capture.
 
 ### Procedure
 
-1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore` and never reads file contents:
+1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore`, never reads secret files, and automatically synthesizes draft modules into `.requirement-router/new_modules.json`:
 
    ```bash
    uvx --from git+https://github.com/phuongsky/ai-agent-router arr scan --json
@@ -68,19 +68,19 @@ Do **not** run discovery on every requirement capture.
 
    If the command is unknown (older version) or fails, scan with your own file tools instead: project manifests (`package.json`, `pyproject.toml`, `composer.json`, `pom.xml`, `go.mod`, ...), top-level and `src/`/`app/` directories, routes/controllers/models/pages/features folders, and existing docs. Skip `.git`, `node_modules`, `vendor`, build outputs, caches, test fixtures, and any secret files (`.env*`, keys, credentials).
 
-2. **Group into business modules.** Follow [references/module-discovery.md](references/module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns.
+2. **Group into business modules.** Follow [references/module-discovery.md](references/module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns. Review the modules generated in `.requirement-router/new_modules.json`.
 
 3. **Match the project's existing convention.** Read the current `list-modules` output. Reuse the same `file` path pattern as existing entries. If none exist, use `.requirement-router/requirements/<id>/<id>-requirement.md`.
 
 4. **Propose, then confirm.** Show the user a compact table: `id`, `name`, `file`, `aliases`, and the evidence paths that justify each module (evidence is for the user only; never write it to `modules.json`). Ask for confirmation or edits in one message. Skip confirmation only if the user explicitly asked for fully automatic registration.
 
-5. **Write through the CLI, never by editing the file.** Create a temporary JSON file with the confirmed modules in the OS temp directory (use your file-write tool, not shell redirection, so it works on PowerShell, CMD, and Bash), then run:
+5. **Write through the CLI, never by editing the file.** If edits were confirmed, write them to `.requirement-router/new_modules.json` (or use a temporary JSON file), then run:
 
    ```bash
-   uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules --modules-file "TEMP_JSON_PATH" --json
+   uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules --json
    ```
 
-   Add `--dry-run` first when the user wants to preview. Delete the temporary file afterwards.
+   (You can also pass `--modules-file "TEMP_JSON_PATH"` or `--modules-file new_modules.json`). Add `--dry-run` first when the user wants to preview.
 
    `add-modules` is append-only: it skips modules whose `id` already exists, rejects alias collisions and unsafe paths, and never changes or removes existing modules.
 

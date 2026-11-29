@@ -195,6 +195,14 @@ class CoreTestCase(unittest.TestCase):
             self.assertNotIn(".env", item)
             self.assertNotIn("server.key", item)
 
+        # Verify new_modules.json was generated inside .requirement-router
+        new_modules_path = proj_dir / ".requirement-router" / "new_modules.json"
+        self.assertTrue(new_modules_path.is_file())
+        self.assertEqual(scan_result["new_modules_file"], ".requirement-router/new_modules.json")
+        new_mods_data = json.loads(new_modules_path.read_text(encoding="utf-8"))
+        inferred_ids = [m["id"] for m in new_mods_data.get("modules", [])]
+        self.assertIn("orders", inferred_ids)
+
     def test_add_modules(self) -> None:
         proj_dir = self.tmp_path / "mod-app"
         proj_dir.mkdir()

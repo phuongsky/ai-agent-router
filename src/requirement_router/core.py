@@ -417,8 +417,148 @@ def search_requirements(project_id: str, query: str, limit: int = 20) -> dict[st
 _BUILTIN_IGNORES = {
     ".git", "node_modules", "vendor", "dist", "build", ".next",
     "target", "bin", "obj", "__pycache__", ".venv", ".idea", ".vscode",
-    ".requirement-router", ".cache", ".turbo", ".nuxt", "coverage",
+    ".requirement-router", ".cache", ".turbo", ".nuxt", "coverage", "publish",
 }
+
+_BINARY_EXTENSIONS = {
+    ".dll", ".exe", ".so", ".dylib", ".bin", ".pdb", ".obj", ".pyc",
+    ".class", ".zip", ".tar", ".gz", ".png", ".jpg", ".jpeg", ".gif",
+    ".ico", ".svg", ".woff", ".woff2", ".ttf", ".eot",
+}
+
+_TECHNICAL_STEMS = {
+    "auth", "authentication", "login", "register", "token", "jwt",
+    "base", "entity", "common", "util", "utils", "helper", "helpers",
+    "config", "setting", "settings", "health", "home", "index", "app",
+    "migration", "migrations", "log", "logs", "error", "errors", "swagger",
+    "program", "startup", "dbcontext", "context", "identity", "root",
+}
+
+_COMMON_SUFFIXES = (
+    "Controller", "Service", "Repository", "Model", "Entity", "Dto",
+    "Request", "Response", "Page", "View", "Component", "Test", "Spec",
+    "Context", "Interface", "Factory", "Handler", "Consumer", "Producer",
+)
+
+_VIETNAMESE_SYNONYMS: dict[str, list[str]] = {
+    "booking": ["đặt phòng", "dat phong", "đặt chỗ", "dat cho"],
+    "guest": ["khách hàng", "khach hang", "khách", "khach"],
+    "room": ["phòng", "phong", "phòng nghỉ", "phong nghi"],
+    "rate": ["giá phòng", "gia phong", "bảng giá", "bang gia"],
+    "payment": ["thanh toán", "thanh toan", "hóa đơn", "hoa don"],
+    "order": ["đơn hàng", "don hang"],
+    "product": ["sản phẩm", "san pham"],
+    "customer": ["khách hàng", "khach hang"],
+    "employee": ["nhân viên", "nhan vien"],
+    "student": ["học viên", "hoc vien"],
+    "teacher": ["giáo viên", "giao vien"],
+    "report": ["báo cáo", "bao cao", "thống kê", "thong ke"],
+    "invoice": ["hóa đơn", "hoa don"],
+    "schedule": ["lịch trình", "lich trinh", "lịch học", "lich hoc"],
+    "course": ["khóa học", "khoa hoc"],
+    "class": ["lớp học", "lop hoc"],
+}
+
+
+def _pluralize_slug(slug: str) -> str:
+    if slug.endswith("s") or slug.endswith("x") or slug.endswith("z") or slug.endswith("ch") or slug.endswith("sh"):
+        return slug if slug.endswith("s") else f"{slug}es"
+    if slug.endswith("y") and len(slug) > 1 and slug[-2] not in "aeiou":
+        return f"{slug[:-1]}ies"
+    return f"{slug}s"
+
+
+def _extract_concept_name(stem: str) -> str:
+    clean = stem.split(".")[0]
+    for suffix in _COMMON_SUFFIXES:
+        if clean.endswith(suffix) and len(clean) > len(suffix):
+            clean = clean[:-len(suffix)]
+            break
+    s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1-\2", clean)
+    s = re.sub(r"([a-z\d])([A-Z])", r"\1-\2", s)
+    return slugify(s)
+
+
+def infer_modules_from_scan(
+    root: Path,
+    candidate_dirs: list[dict[str, Any]],
+    model_files: list[str],
+) -> list[dict[str, Any]]:
+    """Infer candidate business modules from scanned source artifacts."""
+    config_dir = root / CONFIG_NAME
+    existing_data = read_json(config_dir / MODULES_NAME, default={"modules": []})
+    existing_modules = existing_data.get("modules", []) if isinstance(existing_data, dict) else []
+    existing_ids = {m["id"].casefold() for m in existing_modules if "id" in m}
+    existing_aliases = {m["id"].casefold() for m in existing_modules if "id" in m}
+    for m in existing_modules:
+        for a in m.get("aliases", []):
+            existing_aliases.add(str(a).casefold())
+
+    concepts: list[str] = []
+
+    for mf in model_files:
+        p = Path(mf)
+        concept = _extract_concept_name(p.stem)
+        if concept and concept not in _TECHNICAL_STEMS and concept not in concepts:
+            concepts.append(concept)
+
+    for cd in candidate_dirs:
+        role = cd.get("role")
+        path_str = cd.get("path", "")
+        parts = Path(path_str).parts
+        if not parts:
+            continue
+        last_part = parts[-1]
+        if role == "feature" and last_part.lower() not in _TECHNICAL_STEMS:
+            concept = slugify(last_part)
+            if concept and concept not in concepts:
+                concepts.append(concept)
+        elif role in ("controllers", "pages"):
+            for part in parts:
+                concept = _extract_concept_name(part)
+                if concept and concept not in _TECHNICAL_STEMS and concept not in concepts:
+                    concepts.append(concept)
+
+    inferred: list[dict[str, Any]] = []
+    used_ids: set[str] = set(existing_ids)
+    used_aliases: set[str] = set(existing_aliases)
+
+    for concept in concepts:
+        mod_id = _pluralize_slug(concept)
+        if mod_id in used_ids or concept in used_ids:
+            continue
+
+        mod_name = " ".join(word.capitalize() for word in mod_id.split("-"))
+        aliases: list[str] = [mod_id]
+        if concept != mod_id and concept not in aliases:
+            aliases.append(concept)
+        lower_name = mod_name.lower()
+        if lower_name not in aliases:
+            aliases.append(lower_name)
+
+        for key, terms in _VIETNAMESE_SYNONYMS.items():
+            if key in mod_id or key in concept:
+                for t in terms:
+                    if t not in aliases:
+                        aliases.append(t)
+
+        clean_aliases = [a for a in aliases if a.casefold() not in used_aliases]
+        if not clean_aliases:
+            continue
+
+        used_ids.add(mod_id)
+        for a in clean_aliases:
+            used_aliases.add(a.casefold())
+
+        file_path = f"{CONFIG_NAME}/requirements/{mod_id}/{mod_id}-requirement.md"
+        inferred.append({
+            "id": mod_id,
+            "name": mod_name,
+            "file": file_path,
+            "aliases": clean_aliases,
+        })
+
+    return inferred
 
 _MANIFEST_KINDS: dict[str, str] = {
     "package.json": "node",
@@ -504,7 +644,12 @@ def scan_project(
             pass
 
     def is_ignored_dir(name: str) -> bool:
-        return name in _BUILTIN_IGNORES or name in gitignore_rules
+        lower = name.lower()
+        if lower in _BUILTIN_IGNORES or lower in gitignore_rules or name in gitignore_rules:
+            return True
+        if lower.endswith("-publish") or lower.startswith("publish-"):
+            return True
+        return False
 
     # Walk directory tree up to max_depth
     for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
@@ -521,8 +666,11 @@ def scan_project(
         if depth >= max_depth:
             dirnames.clear()
 
-        # Count files in this directory (excluding secrets)
-        valid_files = [f for f in filenames if not _is_secret_file(f)]
+        # Count files in this directory (excluding secrets and binaries)
+        valid_files = [
+            f for f in filenames
+            if not _is_secret_file(f) and Path(f).suffix.lower() not in _BINARY_EXTENSIONS
+        ]
         file_count = len(valid_files)
 
         rel_dir_posix = rel_dir.as_posix()
@@ -584,6 +732,22 @@ def scan_project(
         if truncated:
             break
 
+    # Infer candidate business modules from scan findings
+    inferred_modules = infer_modules_from_scan(
+        root=root,
+        candidate_dirs=candidate_dirs,
+        model_files=model_files,
+    )
+
+    # Save to .requirement-router/new_modules.json
+    config_dir = root / CONFIG_NAME
+    config_dir.mkdir(parents=True, exist_ok=True)
+    new_modules_path = config_dir / "new_modules.json"
+    write_json_atomic(new_modules_path, {
+        "schema_version": 1,
+        "modules": inferred_modules,
+    })
+
     return {
         "project_id": project_id,
         "root": ".",
@@ -593,6 +757,8 @@ def scan_project(
         "model_files": model_files,
         "route_files": route_files,
         "docs": docs,
+        "new_modules_file": f"{CONFIG_NAME}/new_modules.json",
+        "generated_modules": inferred_modules,
         "truncated": truncated,
     }
 
