@@ -58,11 +58,20 @@ LLM or sends project data over the network.
 
 ### 1. Install the Universal Agent Skill
 
+**Option A: Install for the current project only (Local, recommended for project repos):**
+Run inside your project directory (e.g., `E:\Web\HAM>`):
+```bash
+npx skills add phuongsky/ai-agent-router --skill requirement-router -y
+```
+*(Installs directly to `<your-project>/.agents/skills/requirement-router`)*
+
+**Option B: Install globally for all projects on your machine (Global):**
 ```bash
 npx skills add phuongsky/ai-agent-router --skill requirement-router -g -y
 ```
+*(Installs to `~/.agents/skills/requirement-router`)*
 
-*(The `-y` flag skips confirmation prompts, including optional recommendations like `find-skills`.)*
+*(Note: The `-y` flag skips interactive confirmation prompts.)*
 
 ### 2. Verify the No-Clone `uvx` Runtime
 
