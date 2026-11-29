@@ -101,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     reg.add_argument("--path", dest="path_opt", default=None, help="Project directory path")
     reg.add_argument("--id", default="", help="Optional project ID")
     reg.add_argument("--name", default="", help="Optional project display name")
+    reg.add_argument("--no-scan", action="store_true", help="Skip automatic codebase scanning and module discovery")
     _add_json_flag(reg)
 
     list_proj = sub.add_parser("list-projects", aliases=["list"], help="List registered projects")
@@ -175,7 +176,13 @@ def _resolve_project(project_id: str | None) -> dict[str, Any]:
 def _handle_register(args: argparse.Namespace) -> dict[str, Any]:
     target = args.path_opt if args.path_opt is not None else (args.path_pos if args.path_pos is not None else ".")
     resolved_target = os.path.abspath(os.path.expanduser(target))
-    return core.auto_register_project(path=resolved_target, project_id=args.id, name=args.name)
+    no_scan = getattr(args, "no_scan", False)
+    return core.auto_register_project(
+        path=resolved_target,
+        project_id=args.id,
+        name=args.name,
+        auto_scan=not no_scan,
+    )
 
 
 def _handle_list_projects(_args: argparse.Namespace) -> dict[str, Any]:

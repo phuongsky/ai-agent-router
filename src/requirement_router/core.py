@@ -142,8 +142,13 @@ def ensure_gitignore_entry(root: Path) -> bool:
         return False
 
 
-def auto_register_project(path: str | Path = ".", project_id: str = "", name: str = "") -> dict[str, Any]:
-    """Register a project directory using derived defaults and report whether config was created."""
+def auto_register_project(
+    path: str | Path = ".",
+    project_id: str = "",
+    name: str = "",
+    auto_scan: bool = True,
+) -> dict[str, Any]:
+    """Register a project directory using derived defaults, automatically scan codebase, and register discovered modules."""
     root = Path(path).expanduser().resolve()
     if not root.is_dir():
         raise RouterError(f"Project directory does not exist: {root}")
@@ -157,6 +162,22 @@ def auto_register_project(path: str | Path = ".", project_id: str = "", name: st
     created_config = not modules_path.exists()
     reg = register_project(clean_id, clean_name, str(root))
     reg["created_config"] = created_config
+
+    if auto_scan:
+        try:
+            scan_res = scan_project(clean_id)
+            gen_modules = scan_res.get("generated_modules", [])
+            added_res = None
+            if gen_modules:
+                added_res = add_modules(clean_id, gen_modules)
+            reg["scan"] = {
+                "scanned": True,
+                "generated_modules_count": len(gen_modules),
+                "added_modules": added_res.get("added", []) if added_res else [],
+            }
+        except Exception:
+            reg["scan"] = {"scanned": False, "generated_modules_count": 0, "added_modules": []}
+
     return reg
 
 

@@ -110,6 +110,32 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc3, 0)
         self.assertFalse(payload3["data"]["created_config"])
 
+    def test_register_auto_scans_and_adds_modules(self) -> None:
+        hotel_dir = self.tmp_path / "hotel-app"
+        models_dir = hotel_dir / "backend" / "Models"
+        models_dir.mkdir(parents=True)
+        (models_dir / "Booking.cs").write_text("class Booking {}", encoding="utf-8")
+        (models_dir / "Room.cs").write_text("class Room {}", encoding="utf-8")
+
+        rc, payload, stderr = self.run_cli(["register", "."], cwd=hotel_dir)
+        self.assertEqual(rc, 0)
+        self.assertEqual(stderr, "")
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["project_id"], "hotel-app")
+        self.assertTrue(payload["data"]["scan"]["scanned"])
+        self.assertIn("bookings", payload["data"]["scan"]["added_modules"])
+        self.assertIn("rooms", payload["data"]["scan"]["added_modules"])
+
+        # Verify modules are present in list-modules
+        rc_list, payload_list, _ = self.run_cli(["list-modules", "--project", "hotel-app"])
+        self.assertEqual(rc_list, 0)
+        module_ids = [m["id"] for m in payload_list["data"]["modules"]]
+        self.assertIn("bookings", module_ids)
+        self.assertIn("rooms", module_ids)
+
+        # Verify new_modules.json exists inside .requirement-router
+        self.assertTrue((hotel_dir / ".requirement-router" / "new_modules.json").is_file())
+
     def test_list_projects_and_alias(self) -> None:
         self.run_cli(["register", "."], cwd=self.project_dir)
         for cmd in ("list-projects", "list"):

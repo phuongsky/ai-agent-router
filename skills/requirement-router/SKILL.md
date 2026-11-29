@@ -109,8 +109,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules --j
   uvx --from git+https://github.com/phuongsky/ai-agent-router arr register . --json
   ```
 
-- `arr register . --json` derives a safe slug ID and project name from the folder name and creates `.requirement-router/modules.json` only if missing. Never overwrite an existing `.requirement-router/modules.json`.
-- After a fresh registration, or when no real modules exist, run **Module Discovery** (section 2) before classifying the user's request.
+- `arr register . --json` automatically registers the project, creates `.requirement-router/`, scans the codebase (`arr scan`), discovers business modules, and appends them into `.requirement-router/modules.json` (`arr add-modules`) all in a single step! (Existing custom modules are never overwritten).
 - If multiple unrelated projects exist and ambiguity remains, run `arr list-projects --json` and ask the user rather than guessing or writing to an unrelated project.
 
 ### Step 2: Inspect Registered Modules

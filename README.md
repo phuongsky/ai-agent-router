@@ -9,7 +9,7 @@
 Chạy trực tiếp qua `uvx` trên bất kỳ dự án nào (không cần clone repo hay cài đặt môi trường):
 
 ```bash
-# 1. Đăng ký dự án hiện tại (tạo file cấu hình module nếu chưa có)
+# 1. Đăng ký dự án hiện tại (tự động quét codebase và phát hiện module đưa vào modules.json)
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr register .
 
 # 2. Xem danh sách các module có trong dự án
@@ -109,7 +109,7 @@ Run `arr` directly from GitHub without cloning the repository or creating a virt
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr --help
 ```
 
-### 3. Auto-Bootstrap Project Registration
+### 3. Auto-Bootstrap Project Registration (Tự Động Quét & Đăng Ký Module)
 
 From the root of any project repository, run:
 
@@ -117,9 +117,11 @@ From the root of any project repository, run:
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr register .
 ```
 
-This derives a safe project ID and display name from the folder name, registers the project
-in your local registry, and creates `.requirement-router/modules.json` with default modules
-only if it does not already exist (existing `modules.json` files are never overwritten).
+This single command registers the project in your local registry, automatically scans
+the project codebase (`arr scan`), discovers business modules (from models, controllers,
+features), generates `.requirement-router/new_modules.json`, and appends them directly into
+`.requirement-router/modules.json` (`arr add-modules`) all at once! (Existing custom modules
+are never overwritten). Use `--no-scan` if you wish to register without automatic scanning.
 
 You can also register multiple projects with explicit IDs and paths:
 
@@ -382,7 +384,7 @@ Tiêu chí nghiệm thu (Acceptance Criteria): Danh sách checklist các tiêu c
 Nếu bạn muốn tự chạy kiểm tra từ PowerShell hoặc Terminal của dự án, bạn có thể gọi thẳng bằng uvx:
 
 bash
-# 1. Đăng ký dự án hiện tại (tạo file cấu hình module nếu chưa có)
+# 1. Đăng ký dự án hiện tại (tự động quét codebase và phát hiện module đưa vào modules.json)
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr register .
 # 2. Xem danh sách các module có trong dự án
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules

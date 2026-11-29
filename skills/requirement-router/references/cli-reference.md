@@ -85,6 +85,7 @@ arr register [path] [--path PATH] [--id ID] [--name NAME] [--json]
 | `--path PATH` | No | `None` | Explicit project directory path (takes precedence over positional `path` if both are supplied). |
 | `--id ID` | No | Auto-slugified | Project ID (`2–64` chars matching `[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}`). Derived from folder name if omitted. |
 | `--name NAME` | No | Folder name | Human-readable project display name. |
+| `--no-scan` | No | `false` | Skip automatic codebase scanning and module discovery. |
 | `--json` | No | Enabled | Emit JSON envelope. |
 
 **Example:**
@@ -105,11 +106,17 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr register --path 
   "name": "Demo CRM",
   "root": "E:\\Web\\demo-crm",
   "modules_file": "E:\\Web\\demo-crm\\.requirement-router\\modules.json",
-  "created_config": true
+  "created_config": true,
+  "scan": {
+    "scanned": true,
+    "generated_modules_count": 3,
+    "added_modules": ["orders", "products"]
+  }
 }
 ```
 
 - `created_config` is `true` when `.requirement-router/modules.json` was freshly created, and `false` when an existing config was preserved.
+- `scan` reports whether automatic scanning ran and which discovered modules were added directly into `modules.json`.
 
 ---
 
