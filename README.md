@@ -273,6 +273,73 @@ ruff check .
 - **CLI / `uvx` workflows:** Invoke `arr` directly via `uvx` or local install with structured JSON output.
 - **MCP clients:** Connect to `arr-mcp` or `python -m requirement_router.server`; see `adapters/` for client-specific examples.
 
+# Cách sử dụng skill requirement-router là gì?
+Cách sử dụng skill requirement-router rất đơn giản và hoàn toàn tự động. Bạn không cần phải nhớ các câu lệnh phức tạp, vì AI Agent sẽ tự động thực hiện quy trình ngầm qua shell.
+
+Dưới đây là hướng dẫn từ cách dùng cơ bản đến nâng cao:
+
+1. Cách dùng chính: Chat tự nhiên với Agent trong IDE (Khuyến nghị)
+
+Trong bất kỳ Agent IDE nào (Antigravity, Cursor, Claude Code, Windsurf...), bạn chỉ cần mở dự án của mình và chat yêu cầu ghi nhận tính năng, bug hoặc thay đổi nghiệp vụ:
+
+Ví dụ câu lệnh bạn chat với Agent:
+
+"Ghi nhận yêu cầu: Thêm cột ngày sinh vào danh sách học viên, cho phép lọc và sắp xếp theo ngày sinh."
+
+hoặc:
+
+"Tạo requirement mới: Khi xuất hóa đơn học phí, hệ thống phải tự động gửi thông báo qua Zalo cho phụ huynh."
+
+hoặc:
+
+"Tìm xem trong dự án đã có yêu cầu nào liên quan đến 'ngày sinh học viên' chưa?"
+
+2. Agent sẽ tự động làm gì ở phía sau?
+
+Ngay khi bạn ra lệnh, Agent sẽ đọc hướng dẫn từ SKILL.md và tự động thực hiện quy trình chuẩn:
+
+
+# Requirement Router Workflow
+
+```mermaid
+flowchart TD
+    A["1. Bạn chat yêu cầu"] --> B["2. Agent tự kiểm tra/đăng ký dự án: arr register"]
+    B --> C["3. Agent đọc danh sách module: arr list-modules"]
+    C --> D["4. Agent tìm xem có trùng lặp không: arr search --query '...'"]
+    D --> E["5. Agent chọn module & kiểm tra: arr classify"]
+    E --> F["6. Agent lưu yêu cầu: arr save"]
+    F --> G["7. Báo cáo Requirement ID & File Markdown đã lưu"]
+
+    class A,B,C,D,E,F,G default
+```
+
+Tự khởi tạo dự án (nếu là lần đầu): Agent tự chạy arr register . để tạo thư mục .requirement-router/modules.json trong dự án của bạn (nếu chưa có).
+Tìm kiếm trùng lặp: Agent kiểm tra các yêu cầu cũ trước. Nếu đã có yêu cầu tương tự, Agent sẽ báo cho bạn thay vì lưu đè.
+Phân loại nghiệp vụ: Agent tự động xác định module phù hợp (ví dụ: students, teachers, reports...) và gửi lệnh kiểm tra tính hợp lệ qua arr classify.
+Lưu file Markdown: Yêu cầu được lưu vào file Markdown tương ứng (ví dụ: requirements/students/student-requirement.md).
+Báo cáo kết quả: Agent trả lời bạn thông tin gồm:
+Mã yêu cầu (ID): Ví dụ REQ-STU-0001
+Module: students
+Đường dẫn file: requirements/students/student-requirement.md
+Tiêu chí nghiệm thu (Acceptance Criteria): Danh sách checklist các tiêu chí cần đạt.
+3. Cách dùng trực tiếp bằng dòng lệnh (CLI thủ công nếu bạn muốn kiểm tra)
+
+Nếu bạn muốn tự chạy kiểm tra từ PowerShell hoặc Terminal của dự án, bạn có thể gọi thẳng bằng uvx:
+
+bash
+# 1. Đăng ký dự án hiện tại (tạo file cấu hình module nếu chưa có)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr register .
+# 2. Xem danh sách các module có trong dự án
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules
+# 3. Tìm kiếm các requirement đã lưu
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr search --query "học viên"
+# 4. Tự lưu một requirement bằng tay
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr save --module students --title "Thêm ngày sinh" --criteria "Hiển thị ngày sinh dd/mm/yyyy" --criteria "Cho phép lọc theo năm sinh"
+4. Các nguyên tắc an toàn cốt lõi:
+Không tự ý sửa code ứng dụng: Ghi nhận requirement chỉ lưu file tài liệu đặc tả Markdown, tuyệt đối không can thiệp vào mã nguồn của bạn trừ khi bạn ra lệnh riêng: "Hãy implement requirement REQ-STU-0001".
+Không tự ý commit/push Git: Toàn quyền quản lý Git thuộc về bạn.
+Tùy biến module linh hoạt: Bạn có thể mở file .requirement-router/modules.json trong dự án của mình để đổi tên, thêm/bớt các module nghiệp vụ phù hợp với dự án (ví dụ: thêm module courses, orders, billing...).
+
 ## License
 
 Apache-2.0. Contributions are welcome.
