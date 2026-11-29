@@ -59,8 +59,10 @@ LLM or sends project data over the network.
 ### 1. Install the Universal Agent Skill
 
 ```bash
-npx skills add phuongsky/ai-agent-router --skill requirement-router -g
+npx skills add phuongsky/ai-agent-router --skill requirement-router -g -y
 ```
+
+*(The `-y` flag skips confirmation prompts, including optional recommendations like `find-skills`.)*
 
 ### 2. Verify the No-Clone `uvx` Runtime
 
@@ -269,7 +271,7 @@ ruff check .
 
 ## Compatibility
 
-- **Agent Skills clients:** Install globally with `npx skills add phuongsky/ai-agent-router --skill requirement-router -g` or copy `skills/requirement-router/`.
+- **Agent Skills clients:** Install globally with `npx skills add phuongsky/ai-agent-router --skill requirement-router -g -y` or copy `skills/requirement-router/`.
 - **CLI / `uvx` workflows:** Invoke `arr` directly via `uvx` or local install with structured JSON output.
 - **MCP clients:** Connect to `arr-mcp` or `python -m requirement_router.server`; see `adapters/` for client-specific examples.
 
