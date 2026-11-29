@@ -34,10 +34,10 @@ Python Router Core
    |-- duplicate fingerprint
    |-- safe relative-path validation
    v
-requirements/<module>/*.md
+.requirement-router/requirements/<module>/*.md
    |
    v
-Git history (controlled by the user)
+Git ignored (.requirement-router/ added to .gitignore)
 ```
 
 **Important:** Agent Skills (`SKILL.md`) provides the portable instruction workflow and
@@ -327,11 +327,11 @@ flowchart TD
 Tự khởi tạo dự án (nếu là lần đầu): Agent tự chạy arr register . để tạo thư mục .requirement-router/modules.json trong dự án của bạn (nếu chưa có).
 Tìm kiếm trùng lặp: Agent kiểm tra các yêu cầu cũ trước. Nếu đã có yêu cầu tương tự, Agent sẽ báo cho bạn thay vì lưu đè.
 Phân loại nghiệp vụ: Agent tự động xác định module phù hợp (ví dụ: students, teachers, reports...) và gửi lệnh kiểm tra tính hợp lệ qua arr classify.
-Lưu file Markdown: Yêu cầu được lưu vào file Markdown tương ứng (ví dụ: requirements/students/student-requirement.md).
+Lưu file Markdown: Yêu cầu được lưu vào file Markdown tương ứng trong thư mục an toàn (ví dụ: .requirement-router/requirements/students/student-requirement.md).
 Báo cáo kết quả: Agent trả lời bạn thông tin gồm:
 Mã yêu cầu (ID): Ví dụ REQ-STU-0001
 Module: students
-Đường dẫn file: requirements/students/student-requirement.md
+Đường dẫn file: .requirement-router/requirements/students/student-requirement.md
 Tiêu chí nghiệm thu (Acceptance Criteria): Danh sách checklist các tiêu chí cần đạt.
 3. Cách dùng trực tiếp bằng dòng lệnh (CLI thủ công nếu bạn muốn kiểm tra)
 

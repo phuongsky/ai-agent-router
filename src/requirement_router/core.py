@@ -111,11 +111,35 @@ def register_project(project_id: str, name: str, path: str) -> dict[str, Any]:
 
     config_dir = root / CONFIG_NAME
     config_dir.mkdir(parents=True, exist_ok=True)
+    ensure_gitignore_entry(root)
     modules_path = config_dir / MODULES_NAME
     if not modules_path.exists():
         write_json_atomic(modules_path, default_modules())
     return {"project_id": project_id, "name": name or project_id,
             "root": str(root), "modules_file": str(modules_path)}
+
+
+def ensure_gitignore_entry(root: Path) -> bool:
+    """Ensure .requirement-router/ is listed in the project's .gitignore."""
+    gitignore_path = root / ".gitignore"
+    entry = f"{CONFIG_NAME}/"
+    if gitignore_path.exists():
+        try:
+            content = gitignore_path.read_text(encoding="utf-8")
+        except OSError:
+            return False
+        lines = [line.strip() for line in content.splitlines()]
+        if entry in lines or CONFIG_NAME in lines:
+            return False
+        delimiter = "\n" if content.endswith("\n") or not content else "\n\n"
+        new_content = content + delimiter + f"# AI Requirement Router\n{entry}\n"
+        gitignore_path.write_text(new_content, encoding="utf-8")
+        return True
+    try:
+        gitignore_path.write_text(f"# AI Requirement Router\n{entry}\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
 
 
 def auto_register_project(path: str | Path = ".", project_id: str = "", name: str = "") -> dict[str, Any]:
@@ -140,19 +164,19 @@ def default_modules() -> dict[str, Any]:
     return {
         "schema_version": 1,
         "modules": [
-            {"id": "students", "name": "Students", "file": "requirements/students/student-requirement.md",
+            {"id": "students", "name": "Students", "file": f"{CONFIG_NAME}/requirements/students/student-requirement.md",
              "aliases": ["học viên", "hoc vien", "student", "students", "danh sách học viên", "hồ sơ học viên"]},
-            {"id": "teachers", "name": "Teachers", "file": "requirements/teachers/teacher-requirement.md",
+            {"id": "teachers", "name": "Teachers", "file": f"{CONFIG_NAME}/requirements/teachers/teacher-requirement.md",
              "aliases": ["giáo viên", "giao vien", "teacher", "teachers", "giảng viên"]},
-            {"id": "sales", "name": "Sales", "file": "requirements/sales/sales-requirement.md",
+            {"id": "sales", "name": "Sales", "file": f"{CONFIG_NAME}/requirements/sales/sales-requirement.md",
              "aliases": ["sale", "sales", "nhân viên kinh doanh", "doanh số", "hoa hồng"]},
-            {"id": "reports", "name": "Reports", "file": "requirements/reports/report-requirement.md",
+            {"id": "reports", "name": "Reports", "file": f"{CONFIG_NAME}/requirements/reports/report-requirement.md",
              "aliases": ["báo cáo", "bao cao", "report", "reports", "thống kê", "thong ke"]},
-            {"id": "permissions", "name": "Permissions", "file": "requirements/permissions/permission-requirement.md",
+            {"id": "permissions", "name": "Permissions", "file": f"{CONFIG_NAME}/requirements/permissions/permission-requirement.md",
              "aliases": ["phân quyền", "phan quyen", "permission", "permissions", "vai trò", "role"]},
-            {"id": "notifications", "name": "Notifications", "file": "requirements/notifications/notification-requirement.md",
+            {"id": "notifications", "name": "Notifications", "file": f"{CONFIG_NAME}/requirements/notifications/notification-requirement.md",
              "aliases": ["thông báo", "thong bao", "notification", "notifications", "email", "zalo"]},
-            {"id": "general", "name": "General", "file": "requirements/general/general-requirement.md",
+            {"id": "general", "name": "General", "file": f"{CONFIG_NAME}/requirements/general/general-requirement.md",
              "aliases": ["cấu hình chung", "he thong", "hệ thống", "general", "system"]},
         ],
     }

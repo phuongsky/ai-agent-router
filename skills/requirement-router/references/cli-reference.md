@@ -180,7 +180,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules --j
     {
       "id": "students",
       "name": "Students",
-      "file": "requirements/students/student-requirement.md",
+      "file": ".requirement-router/requirements/students/student-requirement.md",
       "aliases": [
         "học viên",
         "hoc vien",
@@ -230,14 +230,14 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr classify --reque
   "project_id": "demo-crm",
   "module": "students",
   "module_name": "Students",
-  "target_file": "requirements/students/student-requirement.md",
+  "target_file": ".requirement-router/requirements/students/student-requirement.md",
   "confidence": 0.74,
   "matched_aliases": ["student", "agent-semantic-selection"],
   "alternatives": [
     {
       "id": "teachers",
       "name": "Teachers",
-      "file": "requirements/teachers/teacher-requirement.md",
+      "file": ".requirement-router/requirements/teachers/teacher-requirement.md",
       "score": 0.0,
       "matched": []
     }

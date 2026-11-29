@@ -4,7 +4,7 @@
     {
       "id": "students",
       "name": "Students",
-      "file": "requirements/students/student-requirement.md",
+      "file": ".requirement-router/requirements/students/student-requirement.md",
       "aliases": [
         "học viên",
         "hoc vien",
@@ -16,7 +16,7 @@
     {
       "id": "teachers",
       "name": "Teachers",
-      "file": "requirements/teachers/teacher-requirement.md",
+      "file": ".requirement-router/requirements/teachers/teacher-requirement.md",
       "aliases": [
         "giáo viên",
         "giao vien",
@@ -28,7 +28,7 @@
     {
       "id": "reports",
       "name": "Reports",
-      "file": "requirements/reports/report-requirement.md",
+      "file": ".requirement-router/requirements/reports/report-requirement.md",
       "aliases": [
         "báo cáo",
         "bao cao",
@@ -39,7 +39,7 @@
     {
       "id": "general",
       "name": "General",
-      "file": "requirements/general/general-requirement.md",
+      "file": ".requirement-router/requirements/general/general-requirement.md",
       "aliases": [
         "hệ thống",
         "he thong",

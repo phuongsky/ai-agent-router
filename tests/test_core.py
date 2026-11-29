@@ -63,7 +63,36 @@ class CoreTestCase(unittest.TestCase):
         self.assertEqual(first["status"], "saved")
         self.assertEqual(first["requirement_id"], "REQ-STU-0001")
         self.assertEqual(second["status"], "duplicate")
-        self.assertTrue(Path(first["file"]).is_file())
+        target_path = Path(first["file"]).resolve()
+        self.assertTrue(target_path.is_file())
+        self.assertTrue(target_path.is_relative_to((self.project / ".requirement-router").resolve()))
+
+    def test_default_modules_inside_config_dir(self) -> None:
+        mods = core.default_modules()
+        for m in mods["modules"]:
+            self.assertTrue(m["file"].startswith(".requirement-router/"), f"{m['id']} file not in .requirement-router: {m['file']}")
+
+    def test_ensure_gitignore_entry(self) -> None:
+        test_dir = self.tmp_path / "git-project"
+        test_dir.mkdir()
+        # Test creation of .gitignore
+        self.assertTrue(core.ensure_gitignore_entry(test_dir))
+        gi_content = (test_dir / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn(".requirement-router/", gi_content)
+
+        # Test idempotency (no duplicate entries)
+        self.assertFalse(core.ensure_gitignore_entry(test_dir))
+        gi_content_2 = (test_dir / ".gitignore").read_text(encoding="utf-8")
+        self.assertEqual(gi_content, gi_content_2)
+
+        # Test appending to existing .gitignore
+        test_dir_2 = self.tmp_path / "existing-git-project"
+        test_dir_2.mkdir()
+        (test_dir_2 / ".gitignore").write_text("node_modules/\n.env\n", encoding="utf-8")
+        self.assertTrue(core.ensure_gitignore_entry(test_dir_2))
+        gi_content_3 = (test_dir_2 / ".gitignore").read_text(encoding="utf-8")
+        self.assertTrue(gi_content_3.startswith("node_modules/\n.env\n"))
+        self.assertIn(".requirement-router/", gi_content_3)
 
     def test_reject_path_traversal(self) -> None:
         config = self.project / ".requirement-router" / "modules.json"
