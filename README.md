@@ -1,11 +1,12 @@
 # AI Requirement Router — Community Edition
 
-**IDE-agnostic · Multi-project · MCP-native · Git-first · Local-first**
+**IDE-agnostic · Multi-project · Agent-Skill-native · Git-first · Local-first**
 
 AI Requirement Router captures natural-language software requirements, classifies them
 into registered business modules, checks duplicates, and appends structured Markdown
-requirements. It is designed to work with any coding agent that supports MCP stdio tools,
-and with compatible Agent Skills clients.
+requirements. It works out of the box with any Agent Skills-compatible coding assistant
+via the `requirement-router` skill and the `arr` JSON CLI (run with `uvx` without cloning),
+and also supports optional MCP stdio integration.
 
 - No Docker
 - No database server
@@ -21,14 +22,14 @@ User chat
    |
    v
 IDE / Coding Agent (semantic understanding)
-   |  Agent Skill + AGENTS.md
+   |  Agent Skill (SKILL.md) + AGENTS.md
    v
-MCP stdio tools
+arr JSON CLI (via uvx or local install)   [or Optional MCP stdio server]
    |
    v
 Python Router Core
    |-- project registry (outside repositories)
-   |-- module registry (inside each repository)
+   |-- module registry (.requirement-router/modules.json)
    |-- rule validation + confidence gate
    |-- duplicate fingerprint
    |-- safe relative-path validation
@@ -39,19 +40,191 @@ requirements/<module>/*.md
 Git history (controlled by the user)
 ```
 
-**Important:** MCP is the standard tool protocol; Agent Skills is the portable instruction
-format. The model/IDE performs semantic understanding. The Python server validates the
-selected module against the project's registered module list and local aliases. The server
-does not secretly call an LLM or send project data over the network.
+**Important:** Agent Skills (`SKILL.md`) provides the portable instruction workflow and
+drives the `arr` JSON CLI (with MCP stdio available as an optional transport). The
+model/IDE performs semantic understanding; the Python router validates the selected module
+against the project's registered module list and local aliases. It never calls an external
+LLM or sends project data over the network.
 
 ## Requirements
 
 - Windows 11, macOS, or Linux
-- Python 3.11+
+- [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (recommended for zero-clone `uvx` execution) and/or Python 3.11+
+- Node.js / `npx` (for installing the universal Agent Skill via `npx skills add`)
 - Git (recommended)
-- An MCP-compatible agent for chat-driven automatic capture
+- An Agent Skills-compatible or MCP-compatible coding assistant
 
-## Install from source
+## Quick Start (Universal Agent Skill + `uvx`)
+
+### 1. Install the Universal Agent Skill
+
+```bash
+npx skills add phuongsky/ai-agent-router --skill requirement-router -g
+```
+
+### 2. Verify the No-Clone `uvx` Runtime
+
+Run `arr` directly from GitHub without cloning the repository or creating a virtualenv:
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr --help
+```
+
+### 3. Auto-Bootstrap Project Registration
+
+From the root of any project repository, run:
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr register .
+```
+
+This derives a safe project ID and display name from the folder name, registers the project
+in your local registry, and creates `.requirement-router/modules.json` with default modules
+only if it does not already exist (existing `modules.json` files are never overwritten).
+
+You can also register multiple projects with explicit IDs and paths:
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr register --id demo-crm --name "Demo CRM" --path "/path/to/demo-crm"
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-projects
+```
+
+Registry location:
+- Windows: `%LOCALAPPDATA%\AIRequirementRouter\projects.json` (unless `ARR_HOME` is set)
+- macOS/Linux: set `ARR_HOME` to choose a custom directory (defaults to `~/AppData/Local/AIRequirementRouter/projects.json` when `LOCALAPPDATA` is unset)
+
+Edit `.requirement-router/modules.json` in each project to customize business modules,
+aliases, and target Markdown paths. See `examples/modules.json`.
+
+### 4. Optional Portable Instructions
+
+Copy `AGENTS.md` into your project root if your coding assistant reads `AGENTS.md`.
+
+## JSON CLI Commands
+
+All `arr` subcommands emit a single JSON envelope on `stdout` (`--json` is accepted before
+or after subcommands and JSON output is always enabled):
+
+- Success (`exit 0`): `{"success": true, "data": {...}, "error": null}`
+- Failure (`exit 1`): `{"success": false, "data": null, "error": {"code": "...", "message": "..."}}`
+
+Prefix commands below with `uvx --from git+https://github.com/phuongsky/ai-agent-router `
+when running without a local install.
+
+| Command | Alias | Purpose | Example |
+| --- | --- | --- | --- |
+| `register` | — | Register a local project and initialize `.requirement-router/modules.json` if missing | `arr register . --json` |
+| `list-projects` | `list` | List all registered projects and directory availability | `arr list-projects --json` |
+| `list-modules` | `modules` | List modules, target files, and aliases (auto-resolves project from CWD unless `--project` is passed) | `arr list-modules --json` |
+| `classify` | — | Validate semantic `--module` and `--type` against registered modules and local rules | `arr classify --request "Add birth-date column" --module students --type ui --json` |
+| `save` | — | Validate classification, check duplicates, and atomically append Markdown requirement | `arr save --module students --title "Add birth-date column" --type ui --criteria "Column visible" --json` |
+| `search` | — | Diacritic- and case-insensitive search across saved project requirement files | `arr search --query "birth-date" --limit 20 --json` |
+
+### Command Options
+
+- **`arr register [path] [--path PATH] [--id ID] [--name NAME] [--json]`**
+  Registers `path` (default `.`) in `projects.json` and creates `.requirement-router/modules.json` if absent.
+- **`arr list-projects [--json]`**
+  Lists all registered projects (`id`, `name`, `root`, `enabled`, `exists`) and registry path.
+- **`arr list-modules [--project PROJECT_ID] [--json]`**
+  Lists configured modules for the current workspace project or `--project`.
+- **`arr classify --request TEXT [--project PROJECT_ID] [--module MODULE] [--type TYPE] [--json]`**
+  Validates `--module` against the project's module registry and keyword evidence (`--text` is an alias for `--request`). Returns `status: "classified"` or `status: "needs_clarification"`.
+- **`arr save --module MODULE --title TITLE [--request TEXT] [--description DESC] [--type TYPE] [--criteria CRITERIA ...] [--related RELATED ...] [--project PROJECT_ID] [--json]`**
+  Repeatable `--criteria` and `--related` flags are recommended across PowerShell, CMD, and POSIX shells (JSON arrays and semicolon-separated strings are also supported; `--criteria` preserves natural commas, while `--related` also accepts comma-separated IDs). Returns `status: "saved"`, `"duplicate"`, `"possible_duplicate"`, or `"needs_clarification"`.
+- **`arr search --query QUERY [--project PROJECT_ID] [--limit LIMIT] [--json]`**
+  Searches all configured module Markdown files (clamped `--limit` `1..100`, default `20`).
+
+For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
+`INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `ROUTER_ERROR`), see
+`skills/requirement-router/references/cli-reference.md`.
+
+## Example Agent Workflow
+
+User:
+> Danh sách học viên: hãy thêm cột ngày sinh và lọc theo chi nhánh.
+
+Agent:
+1. Resolve current workspace and read modules:
+   `arr list-modules --json` (or `arr register . --json` if unregistered).
+2. Search for duplicates:
+   `arr search --query "ngày sinh" --json`.
+3. Semantically choose `students` as primary module.
+4. Validate classification:
+   `arr classify --request "Danh sách học viên: hãy thêm cột ngày sinh và lọc theo chi nhánh." --module students --type ui --json`.
+5. If `data.status == "classified"`, run `arr save` with a concise `--title`, faithful
+   `--description`, testable `--criteria`, and optional `--related` modules.
+6. Report `REQ-STU-0001` and the target Markdown file path (`data.file`).
+
+A request "add teacher-in-charge column to student list" remains primarily `students`;
+`teachers` can be included via `--related teachers`.
+
+## Classification and Confidence
+
+The AI agent provides semantic module selection. The router verifies:
+- the module exists in the project's module registry
+- destination path is relative and stays inside the project root
+- deterministic aliases/rules do not strongly contradict the selection
+- confidence/ambiguity gates (`MIN_RULE_CONFIDENCE = 0.45`)
+
+The router never trusts an arbitrary filesystem path from the agent.
+
+## Requirement Format
+
+Each saved item includes:
+- unique module-scoped ID (e.g., `REQ-STU-0001`)
+- timestamp
+- project, module, type, status
+- related modules
+- description
+- acceptance criteria
+- original user request
+- duplicate fingerprint marker
+
+Files are append-only. For changes to an existing requirement, add a follow-up requirement
+that references the previous ID.
+
+## Optional MCP Integration
+
+If your IDE or agent prefers MCP stdio tools instead of shell CLI execution, the package
+also ships an MCP stdio server (`arr-mcp` / `requirement_router.server`).
+
+Run directly via `uvx`:
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr-mcp
+```
+
+Or configure an MCP host using a local virtual environment:
+- command: absolute path to the project's virtual-environment Python executable
+- args: `["-m", "requirement_router.server"]`
+
+The project pins the maintained MCP Python SDK v1 API line (`mcp>=1.28,<2`) to avoid
+breaking v2 SDK API changes; the MCP wire protocol remains standard across compatible
+clients.
+
+The examples in `adapters/` are starting points. Merge the entry into your IDE's existing
+MCP configuration without overwriting unrelated servers, then restart/reload the MCP host.
+
+Available MCP tools:
+- `arr_list_projects`
+- `arr_list_modules`
+- `arr_classify`
+- `arr_save`
+- `arr_search`
+
+## Git Workflow
+
+```bash
+git add .requirement-router/modules.json requirements AGENTS.md
+git commit -m "docs(requirements): capture new requirements"
+```
+
+The router never commits or pushes automatically.
+
+## Install from Source & Development
+
+For contributors or users who prefer a local editable installation:
 
 ```bash
 git clone https://github.com/phuongsky/ai-agent-router
@@ -75,114 +248,15 @@ python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
-## Register multiple projects
-
-```powershell
-cd C:\YOUR_PATH\ai-agent-router
-.\.venv\Scripts\python.exe -m pip install -e .
-
-arr register --id project-1 --name "Project 1" --path "D:\project1"
-arr register --id project-2 --name "Project 2" --path "D:\project2"
-arr list
-```
-
-Or without installing the console script:
-
-```powershell
-python -m requirement_router register --id demo-crm --name "Demo CRM" --path "D:\Projects\CRM"
-```
-
-Registry location:
-- Windows: `%LOCALAPPDATA%\AIRequirementRouter\projects.json`
-- macOS/Linux: `$HOME/.local/share/AIRequirementRouter/projects.json` (unless `ARR_HOME` is set)
-
-Each project gets `.requirement-router/modules.json`. Edit it to define business modules,
-aliases, and Markdown destinations. See `examples/modules.json`.
-
-## Configure an MCP host
-
-The MCP server runs over stdio. Configure the host with:
-- command: absolute path to this project's virtual-environment Python executable
-- args: `[-m, requirement_router.server]`
-
-The package is installed editable (`pip install -e .`), so the module entry point works from any working directory. The project currently pins the maintained MCP Python SDK v1 API line (`mcp<2`) to avoid the breaking v2 SDK API changes; the MCP wire protocol remains the standard protocol used by compatible clients.
-
-The examples in `adapters/` are starting points. Merge the correct entry into the IDE's
-existing MCP configuration; do not overwrite unrelated servers. Restart/reload the MCP host.
-
-Available MCP tools:
-- `arr_list_projects`
-- `arr_list_modules`
-- `arr_classify`
-- `arr_save`
-- `arr_search`
-
-## Install portable agent instructions
-
-Copy `AGENTS.md` into the project root. Install `skills/requirement-router/SKILL.md`
-where your agent discovers Agent Skills, or copy its workflow into the IDE's native rules.
-IDE support for Skills and automatic instruction discovery varies by product and version.
-
-## Example agent workflow
-
-User:
-> Danh sách học viên: hãy thêm cột ngày sinh và lọc theo chi nhánh.
-
-Agent:
-1. Resolve current workspace to `hero-english-crm`.
-2. Read module registry and search existing requirements.
-3. Semantically choose `students`.
-4. Call `arr_classify(project_id, request_text, ai_module="students", ai_type="ui")`.
-5. If classified, call `arr_save(...)` with a concise title, faithful description, acceptance
-   criteria, and optional related modules.
-6. Report `REQ-STU-0001` and the target Markdown path.
-
-A request "add teacher-in-charge column to student list" remains primarily `students`;
-`teachers` can be included as a related module.
-
-## Classification and confidence
-
-The AI agent provides semantic module selection. The server verifies:
-- the module exists in the project's module registry
-- destination path is relative and stays inside project root
-- deterministic aliases/rules do not contradict the selection
-- confidence/ambiguity gates
-
-The server never trusts an arbitrary filesystem path from the agent.
-
-## Requirement format
-
-Each saved item includes:
-- unique module-scoped ID
-- timestamp
-- project, module, type, status
-- related modules
-- description
-- acceptance criteria
-- original user request
-- duplicate fingerprint marker
-
-Files are append-only in v2.0.0. For changes to an existing requirement, add a follow-up
-requirement that references the previous ID. A reviewed edit/update API is planned separately.
-
-## Git workflow
-
-```powershell
-git add .requirement-router/modules.json requirements AGENTS.md
-git commit -m "docs(requirements): capture new requirements"
-```
-
-The router never commits or pushes automatically.
-
-## Development
+Run tests and linter:
 
 ```bash
-pip install -e ".[dev]"
+python -m unittest discover tests
 pytest
 ruff check .
 ```
 
-## Security model
+## Security Model
 
 - Local-only file operations
 - Registered projects only
@@ -195,9 +269,9 @@ ruff check .
 
 ## Compatibility
 
-MCP-compatible clients can call the tools. Agent Skills-compatible clients can reuse the
-same `SKILL.md`. Other clients can use the generic adapter pattern. Native instruction
-loading and MCP configuration formats vary; see `adapters/`.
+- **Agent Skills clients:** Install globally with `npx skills add phuongsky/ai-agent-router --skill requirement-router -g` or copy `skills/requirement-router/`.
+- **CLI / `uvx` workflows:** Invoke `arr` directly via `uvx` or local install with structured JSON output.
+- **MCP clients:** Connect to `arr-mcp` or `python -m requirement_router.server`; see `adapters/` for client-specific examples.
 
 ## License
 

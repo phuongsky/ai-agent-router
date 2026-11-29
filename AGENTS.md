@@ -1,16 +1,21 @@
 # AI Requirement Router — portable agent instructions
 
 For any new or changed software requirement, use the `requirement-router` Agent Skill
-(if available) and the `ai-requirement-router` MCP tools.
+to execute the `arr` JSON CLI (`uvx --from git+https://github.com/phuongsky/ai-agent-router arr <command> --json`,
+or `arr` directly if installed) — or use the `ai-requirement-router` MCP tools if configured.
 
 Required sequence:
-1. Resolve the active registered project; ask if ambiguous.
-2. Read its module registry and search existing requirements.
-3. Semantically select one primary module and optional related modules.
-4. Call `arr_classify`; if it requests clarification, ask instead of saving.
-5. Call `arr_save` only after successful classification.
-6. Report the generated ID and file path.
+1. Resolve the active registered project (`arr list-modules --json`, or bootstrap an unregistered workspace with `arr register . --json`); check `arr list-projects --json` and ask if ambiguous.
+2. Inspect its module registry (`arr list-modules --json`) and search existing requirements (`arr search --query "..." --json`) to check for duplicates.
+3. Semantically select one primary module and optional related modules from registered module IDs.
+4. Validate classification (`arr classify --request "..." --module ... --type ... --json`, or `arr_classify`); if `status` is `needs_clarification`, ask the user instead of saving.
+5. Save only after successful classification (`arr save ... --json`, or `arr_save`) and confirm `data.status == "saved"`.
+6. Report the generated requirement ID, project, module(s), and destination file path.
 7. Do not implement unless the user explicitly asks.
 
-Do not capture ordinary questions. Do not guess business rules. Do not commit/push/delete.
-Saving requirements does not grant permission to modify application code.
+Safety boundaries:
+- Do not capture ordinary questions, explanations, or general conversation.
+- Do not guess or invent business rules, requirements, or acceptance criteria.
+- Do not overwrite an existing `.requirement-router/modules.json` or delete existing requirements.
+- Do not automatically commit, push, or delete Git changes.
+- Saving requirements does not grant permission to modify application source code.

@@ -46,6 +46,13 @@ def normalize(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", value).strip()
 
 
+def slugify(text: str) -> str:
+    """Return a URL-safe, lowercase hyphenated slug for text."""
+    cleaned = normalize(text)
+    slug = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
+    return slug or "project"
+
+
 def fingerprint(text: str) -> str:
     return hashlib.sha256(normalize(text).encode("utf-8")).hexdigest()[:20]
 
@@ -111,6 +118,24 @@ def register_project(project_id: str, name: str, path: str) -> dict[str, Any]:
             "root": str(root), "modules_file": str(modules_path)}
 
 
+def auto_register_project(path: str | Path = ".", project_id: str = "", name: str = "") -> dict[str, Any]:
+    """Register a project directory using derived defaults and report whether config was created."""
+    root = Path(path).expanduser().resolve()
+    if not root.is_dir():
+        raise RouterError(f"Project directory does not exist: {root}")
+    derived_id = slugify(root.name)[:64].strip("-")
+    if len(derived_id) < 2:
+        derived_id = f"{derived_id or 'app'}-project"
+    clean_id = project_id.strip() or derived_id
+    clean_name = name.strip() or root.name
+
+    modules_path = root / CONFIG_NAME / MODULES_NAME
+    created_config = not modules_path.exists()
+    reg = register_project(clean_id, clean_name, str(root))
+    reg["created_config"] = created_config
+    return reg
+
+
 def default_modules() -> dict[str, Any]:
     return {
         "schema_version": 1,
@@ -135,6 +160,27 @@ def default_modules() -> dict[str, Any]:
 
 def get_projects() -> list[dict[str, Any]]:
     return load_registry()["projects"]
+
+
+def find_project_by_path(path: str | Path | None = None) -> dict[str, Any] | None:
+    """Return the registered enabled project whose root contains path (defaults to CWD)."""
+    target = Path(path if path is not None else Path.cwd()).expanduser().resolve()
+    matches: list[tuple[int, dict[str, Any]]] = []
+    for item in get_projects():
+        if not item.get("enabled", True):
+            continue
+        root = Path(item["root"]).expanduser().resolve()
+        try:
+            target.relative_to(root)
+        except ValueError:
+            continue
+        resolved_item = dict(item)
+        resolved_item["root"] = str(root)
+        matches.append((len(root.parts), resolved_item))
+    if not matches:
+        return None
+    matches.sort(key=lambda pair: pair[0], reverse=True)
+    return matches[0][1]
 
 
 def get_project(project_id: str) -> dict[str, Any]:

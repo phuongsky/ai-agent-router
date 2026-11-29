@@ -2,61 +2,256 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from pathlib import Path
+from typing import Any, NoReturn
 
-from . import __version__
-from . import core
+from . import __version__, core
+
+
+class _ProjectUnresolvedError(core.RouterError):
+    """Raised when --project is omitted and CWD is not inside any registered project."""
+
+
+_ERROR_CODES: tuple[tuple[type[BaseException], str], ...] = (
+    (_ProjectUnresolvedError, "PROJECT_UNRESOLVED"),
+    (core.ProjectNotFound, "PROJECT_NOT_FOUND"),
+    (core.UnsafePath, "UNSAFE_PATH"),
+    (core.InvalidConfiguration, "INVALID_CONFIGURATION"),
+    (core.RouterError, "ROUTER_ERROR"),
+)
+
+
+def cli_envelope(
+    success: bool,
+    data: Any = None,
+    code: str | None = None,
+    message: str | None = None,
+) -> dict[str, Any]:
+    """Build the uniform JSON response envelope."""
+    return {
+        "success": success,
+        "data": data if success else None,
+        "error": None if success else {"code": code or "ROUTER_ERROR", "message": message or "Unknown error"},
+    }
+
+
+def _emit(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, ensure_ascii=False))
+
+
+class JsonArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser that emits JSON error envelopes to stdout on parse failures."""
+
+    def error(self, message: str) -> NoReturn:
+        _emit(cli_envelope(False, code="INVALID_ARGUMENT", message=message))
+        self.exit(1)
+
+
+def parse_list_arg(val: Any, allow_comma: bool = False) -> list[str]:
+    """Normalize CLI list arguments from lists, JSON arrays, or delimited strings."""
+    if val is None:
+        return []
+    if isinstance(val, (list, tuple)):
+        items: list[str] = []
+        for entry in val:
+            items.extend(parse_list_arg(entry, allow_comma=allow_comma))
+        return items
+
+    text = str(val).strip()
+    if not text:
+        return []
+
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list):
+            return [item for entry in parsed for item in parse_list_arg(entry, allow_comma=False)]
+
+    if ";" in text:
+        parts = text.split(";")
+    elif allow_comma and "," in text:
+        parts = text.split(",")
+    else:
+        parts = [text]
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _add_json_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Output JSON envelope (always enabled)",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="arr", description="AI Requirement Router")
+    """Build the CLI argument parser with all subcommands."""
+    parser = JsonArgumentParser(prog="arr", description="AI Requirement Router")
     parser.add_argument("--version", action="version", version=__version__)
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--json", action="store_true", help="Output JSON envelope (always enabled)")
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=JsonArgumentParser)
 
     reg = sub.add_parser("register", help="Register a local project")
-    reg.add_argument("--id", required=True)
-    reg.add_argument("--name", default="")
-    reg.add_argument("--path", required=True)
+    reg.add_argument("path_pos", metavar="path", nargs="?", default=None, help="Project directory (default: .)")
+    reg.add_argument("--path", dest="path_opt", default=None, help="Project directory path")
+    reg.add_argument("--id", default="", help="Optional project ID")
+    reg.add_argument("--name", default="", help="Optional project display name")
+    _add_json_flag(reg)
 
-    sub.add_parser("list", help="List registered projects")
+    list_proj = sub.add_parser("list-projects", aliases=["list"], help="List registered projects")
+    _add_json_flag(list_proj)
 
-    modules = sub.add_parser("modules", help="List modules in a project")
-    modules.add_argument("--project", required=True)
+    list_mod = sub.add_parser("list-modules", aliases=["modules"], help="List modules in a project")
+    list_mod.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(list_mod)
 
-    classify = sub.add_parser("classify", help="Rule-only classification test")
-    classify.add_argument("--project", required=True)
-    classify.add_argument("--text", required=True)
-    classify.add_argument("--module", default="")
-    classify.add_argument("--type", default="feature")
+    classify_p = sub.add_parser("classify", help="Classify a software requirement")
+    classify_p.add_argument("--request", "--text", dest="request", required=True, help="Requirement request text")
+    classify_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    classify_p.add_argument("--module", default="", help="Semantic module hint")
+    classify_p.add_argument("--type", default="feature", help="Requirement type")
+    _add_json_flag(classify_p)
 
-    search = sub.add_parser("search", help="Search saved requirements")
-    search.add_argument("--project", required=True)
-    search.add_argument("--query", required=True)
+    save_p = sub.add_parser("save", help="Save a requirement into its module Markdown file")
+    save_p.add_argument("--module", required=True, help="Target module ID")
+    save_p.add_argument("--title", required=True, help="Requirement title")
+    save_p.add_argument("--request", default="", help="Original request text (defaults to title)")
+    save_p.add_argument("--description", default="", help="Detailed requirement description")
+    save_p.add_argument("--type", default="feature", help="Requirement type")
+    save_p.add_argument("--criteria", action="append", default=None, help="Acceptance criterion (repeatable)")
+    save_p.add_argument("--related", action="append", default=None, help="Related module IDs (repeatable)")
+    save_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(save_p)
+
+    search_p = sub.add_parser("search", help="Search saved requirements")
+    search_p.add_argument("--query", required=True, help="Search query")
+    search_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    search_p.add_argument("--limit", type=int, default=20, help="Maximum number of results")
+    _add_json_flag(search_p)
 
     return parser
 
 
-def main() -> None:
-    args = build_parser().parse_args()
+def _resolve_project(project_id: str | None) -> dict[str, Any]:
+    if project_id is not None:
+        clean_id = project_id.strip()
+        if not clean_id:
+            raise _ProjectUnresolvedError("Project ID cannot be empty.")
+        return core.get_project(clean_id)
+    found = core.find_project_by_path()
+    if found is None:
+        raise _ProjectUnresolvedError(
+            "No registered project found for current working directory. "
+            "Run 'arr register .' or pass --project <id>."
+        )
+    root = Path(found["root"]).expanduser().resolve()
+    if not root.is_dir():
+        raise core.ProjectNotFound(f"Registered project folder is missing: {root}")
+    return found
+
+
+def _handle_register(args: argparse.Namespace) -> dict[str, Any]:
+    target = args.path_opt if args.path_opt is not None else (args.path_pos if args.path_pos is not None else ".")
+    resolved_target = os.path.abspath(os.path.expanduser(target))
+    return core.auto_register_project(path=resolved_target, project_id=args.id, name=args.name)
+
+
+def _handle_list_projects(_args: argparse.Namespace) -> dict[str, Any]:
+    items = []
+    for project in core.get_projects():
+        root = Path(project["root"]).expanduser()
+        items.append({
+            "id": project["id"],
+            "name": project.get("name", project["id"]),
+            "root": str(root),
+            "enabled": project.get("enabled", True),
+            "exists": root.is_dir(),
+        })
+    return {"registry": str(core.REGISTRY_PATH), "projects": items}
+
+
+def _handle_list_modules(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return {"project_id": project["id"], "modules": core.get_modules(project)}
+
+
+def _handle_classify(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return core.classify(project["id"], args.request, args.module, args.type)
+
+
+def _handle_save(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    request_text = args.request.strip() or args.title
+    criteria = parse_list_arg(args.criteria, allow_comma=False) or None
+    related = parse_list_arg(args.related, allow_comma=True) or None
+    return core.save_requirement(
+        project_id=project["id"],
+        request_text=request_text,
+        ai_module=args.module,
+        title=args.title,
+        description=args.description,
+        ai_type=args.type,
+        acceptance_criteria=criteria,
+        related_modules=related,
+    )
+
+
+def _handle_search(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return core.search_requirements(project["id"], args.query, limit=args.limit)
+
+
+_HANDLERS = {
+    "register": _handle_register,
+    "list-projects": _handle_list_projects,
+    "list": _handle_list_projects,
+    "list-modules": _handle_list_modules,
+    "modules": _handle_list_modules,
+    "classify": _handle_classify,
+    "save": _handle_save,
+    "search": _handle_search,
+}
+
+
+def _error_code_for(exc: core.RouterError) -> str:
+    for exc_type, code in _ERROR_CODES:
+        if isinstance(exc, exc_type):
+            return code
+    return "ROUTER_ERROR"
+
+
+def main(args: list[str] | None = None) -> int:
+    """CLI entrypoint returning exit code 0 on success or 1 on error."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    parser = build_parser()
     try:
-        if args.command == "register":
-            result = core.register_project(args.id, args.name, args.path)
-        elif args.command == "list":
-            result = {"registry": str(core.REGISTRY_PATH), "projects": core.get_projects()}
-        elif args.command == "modules":
-            project = core.get_project(args.project)
-            result = {"project_id": args.project, "modules": core.get_modules(project)}
-        elif args.command == "classify":
-            result = core.classify(args.project, args.text, args.module, args.type)
-        elif args.command == "search":
-            result = core.search_requirements(args.project, args.query)
-        else:
-            raise SystemExit(2)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        parsed = parser.parse_args(args)
+    except SystemExit as exc:
+        if exc.code == 0:
+            return 0
+        return exc.code if isinstance(exc.code, int) else 1
+
+    try:
+        handler = _HANDLERS[parsed.command]
+        result = handler(parsed)
     except core.RouterError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        raise SystemExit(1) from exc
+        _emit(cli_envelope(False, code=_error_code_for(exc), message=str(exc)))
+        return 1
+    except Exception as exc:
+        _emit(cli_envelope(False, code="ROUTER_ERROR", message=f"Unexpected error: {exc}"))
+        return 1
+
+    _emit(cli_envelope(True, data=result))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

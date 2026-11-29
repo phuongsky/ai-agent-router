@@ -1,0 +1,413 @@
+# `arr` CLI Reference
+
+Complete reference for the `ai-agent-router` JSON CLI (`arr`).
+
+## Invocation
+
+Run via `uvx` without cloning the repository or creating a local virtual environment:
+
+```bash
+# Primary (from GitHub source)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr <subcommand> [options]
+
+# When installed from PyPI
+uvx --from ai-agent-router arr <subcommand> [options]
+```
+
+### Global Options
+
+| Flag | Description |
+| --- | --- |
+| `--version` | Print package version (`2.1.0`) and exit `0`. |
+| `--json` | Request JSON envelope output (supported both before and after subcommands; JSON output is always enabled). |
+| `-h`, `--help` | Show CLI help and exit `0`. |
+
+---
+
+## Response Envelopes & Exit Codes
+
+All subcommands write a single valid JSON object to `stdout` with no interactive prompts, tables, or progress bars. Diagnostic messages, if any, go to `stderr`.
+
+### Success Envelope (Exit Code `0`)
+
+```json
+{
+  "success": true,
+  "data": {},
+  "error": null
+}
+```
+
+### Failure Envelope (Exit Code `1`)
+
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable description of the error."
+  }
+}
+```
+
+### Error Codes
+
+| Code | Meaning | Typical Cause |
+| --- | --- | --- |
+| `PROJECT_UNRESOLVED` | Current working directory does not belong to any registered project and `--project` was omitted. | Running `list-modules`, `classify`, `save`, or `search` in an unregistered directory. Run `arr register . --json` first. |
+| `PROJECT_NOT_FOUND` | Specified `--project` ID does not exist, is disabled, or its folder is missing on disk. | Typo in `--project` or deleted workspace directory. |
+| `INVALID_MODULE` | Module ID is not valid for the project. | Note: In `classify` and `save`, an unknown `--module` returns exit `0` with `success: true` and `data.status: "needs_clarification"` (plus `available_modules`), rather than an error envelope. Malformed or duplicate module IDs in `modules.json` raise `INVALID_CONFIGURATION`. |
+| `INVALID_ARGUMENT` | Missing required option, unknown subcommand/flag, or wrong argument type. | Omitting `--title` on `save`, omitting `--request` on `classify`, or passing a non-integer `--limit`. |
+| `UNSAFE_PATH` | Path traversal, absolute path, or escape outside the registered project root. | A `modules_file` or module `file` path in `modules.json` pointing to `../../outside.md` or an absolute path. |
+| `INVALID_CONFIGURATION` | Registry or `.requirement-router/modules.json` is unreadable or fails schema validation. | Corrupt JSON, missing `modules` list, duplicate module IDs, or invalid module ID characters. |
+| `ROUTER_ERROR` | General domain validation failure or unexpected runtime error. | Registering a non-existent directory, invalid `--id` format, or blank `--request` in `classify`. |
+
+---
+
+## Subcommands
+
+### 1. `arr register`
+
+Register a local project in the user's Router registry (`projects.json`) and initialize `.requirement-router/modules.json` with default modules if it does not already exist. Existing `modules.json` files are never overwritten.
+
+**Syntax:**
+
+```bash
+arr register [path] [--path PATH] [--id ID] [--name NAME] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `path` (positional) | No | `.` | Project directory to register. |
+| `--path PATH` | No | `None` | Explicit project directory path (takes precedence over positional `path` if both are supplied). |
+| `--id ID` | No | Auto-slugified | Project ID (`2–64` chars matching `[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}`). Derived from folder name if omitted. |
+| `--name NAME` | No | Folder name | Human-readable project display name. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr register . --json
+```
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr register --path ./demo-crm --id demo-crm --name "Demo CRM" --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "project_id": "demo-crm",
+  "name": "Demo CRM",
+  "root": "E:\\Web\\demo-crm",
+  "modules_file": "E:\\Web\\demo-crm\\.requirement-router\\modules.json",
+  "created_config": true
+}
+```
+
+- `created_config` is `true` when `.requirement-router/modules.json` was freshly created, and `false` when an existing config was preserved.
+
+---
+
+### 2. `arr list-projects` (alias: `list`)
+
+List all projects currently registered in the local Router registry.
+
+**Syntax:**
+
+```bash
+arr list-projects [--json]
+```
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-projects --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "registry": "C:\\Users\\OS\\AppData\\Local\\AIRequirementRouter\\projects.json",
+  "projects": [
+    {
+      "id": "demo-crm",
+      "name": "Demo CRM",
+      "root": "E:\\Web\\demo-crm",
+      "enabled": true,
+      "exists": true
+    }
+  ]
+}
+```
+
+---
+
+### 3. `arr list-modules` (alias: `modules`)
+
+List all valid modules configured for a project, including their target Markdown file paths and keyword aliases.
+
+**Syntax:**
+
+```bash
+arr list-modules [--project PROJECT_ID] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Registered project ID. If omitted, resolves the deepest registered project containing CWD. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "project_id": "demo-crm",
+  "modules": [
+    {
+      "id": "students",
+      "name": "Students",
+      "file": "requirements/students/student-requirement.md",
+      "aliases": [
+        "học viên",
+        "hoc vien",
+        "student",
+        "students",
+        "danh sách học viên",
+        "hồ sơ học viên"
+      ]
+    }
+  ]
+}
+```
+
+---
+
+### 4. `arr classify`
+
+Validate an agent's semantic module selection and requirement type against the project's registered modules and local keyword rules.
+
+**Syntax:**
+
+```bash
+arr classify --request TEXT [--project PROJECT_ID] [--module MODULE] [--type TYPE] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--request TEXT` (alias: `--text`) | Yes | — | Original requirement request text (must be non-empty). |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Registered project ID. |
+| `--module MODULE` | No | `""` | Semantic primary module ID chosen by the agent. |
+| `--type TYPE` | No | `"feature"` | Requirement type (e.g., `feature`, `ui`, `bug`, `rule`, `report`, `permission`, `integration`). |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr classify --request "Add birth-date column to the student list" --module students --type ui --json
+```
+
+**Response `data` (`status: "classified"`):**
+
+```json
+{
+  "status": "classified",
+  "project_id": "demo-crm",
+  "module": "students",
+  "module_name": "Students",
+  "target_file": "requirements/students/student-requirement.md",
+  "confidence": 0.74,
+  "matched_aliases": ["student", "agent-semantic-selection"],
+  "alternatives": [
+    {
+      "id": "teachers",
+      "name": "Teachers",
+      "file": "requirements/teachers/teacher-requirement.md",
+      "score": 0.0,
+      "matched": []
+    }
+  ],
+  "requirement_type": "ui",
+  "reason": "Agent semantic choice validated against registered modules and local rules."
+}
+```
+
+**Response `data` (`status: "needs_clarification"`):**
+
+Returned (still with exit code `0` and `success: true`) when the module is unknown, evidence is too weak (`confidence < 0.45`), or the agent's `--module` conflicts strongly with rule evidence:
+
+```json
+{
+  "status": "needs_clarification",
+  "project_id": "demo-crm",
+  "module": null,
+  "confidence": 0.65,
+  "reason": "Agent semantic selection conflicts with strong module keyword evidence.",
+  "agent_selected_module": "teachers",
+  "rule_suggested_module": "students",
+  "alternatives": [...]
+}
+```
+
+Or when an unknown `--module` ID is passed:
+
+```json
+{
+  "status": "needs_clarification",
+  "reason": "Unknown module 'unknown-mod'.",
+  "available_modules": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"]
+}
+```
+
+---
+
+### 5. `arr save`
+
+Validate classification, check exact and fuzzy duplicates, and atomically append a formatted Markdown requirement block into the target module file.
+
+**Syntax:**
+
+```bash
+arr save --module MODULE --title TITLE [--request TEXT] [--description DESC] [--type TYPE] [--criteria CRITERIA ...] [--related RELATED ...] [--project PROJECT_ID] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--module MODULE` | Yes | — | Primary target module ID from `list-modules`. |
+| `--title TITLE` | Yes | — | Concise requirement title (truncated to 160 chars when saved). |
+| `--request TEXT` | No | Value of `--title` | Original user request text. |
+| `--description DESC` | No | Value of `--request` | Detailed requirement description preserving business context and constraints. |
+| `--type TYPE` | No | `"feature"` | Requirement type. |
+| `--criteria CRITERIA` | No | `["Clarify measurable acceptance criteria."]` | Repeatable acceptance criterion. Also accepts JSON arrays and semicolon-separated strings (commas are preserved verbatim). |
+| `--related RELATED` | No | `None` | Repeatable related module IDs (also accepts JSON arrays and semicolon/comma-separated strings). Unknown IDs or the primary module ID are ignored. |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Registered project ID. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+#### `--criteria` and `--related` Formats
+
+Supported formats (evaluated after repeatable flags as JSON array, then `;`-separated, then `,`-separated for `--related` only):
+
+1. **Repeatable flags (Recommended — safest across PowerShell, CMD, and POSIX shells):**
+
+   ```bash
+   uvx --from git+https://github.com/phuongsky/ai-agent-router arr save \
+     --module students \
+     --title "Add birth-date column to student list" \
+     --request "Add birth-date column to the student list and format it as dd/MM/yyyy" \
+     --description "Display each student's birth date in the student roster table." \
+     --type ui \
+     --criteria "Birth-date column is visible in the student list" \
+     --criteria "Dates render in dd/MM/yyyy format" \
+     --related permissions \
+     --json
+   ```
+
+2. **Semicolon-separated string:**
+
+   ```bash
+   --criteria "Display birth date; Format as dd/MM/yyyy; Sort ascending/descending"
+   ```
+
+3. **Comma-separated string (`--related` only; `--criteria` preserves commas verbatim):**
+
+   ```bash
+   --related "teachers,permissions"
+   ```
+
+   > **Note:** `--criteria` does not split on commas so natural-language criteria like `"Given X, do Y"` remain a single item. Use repeatable `--criteria` flags, a JSON array, or `;` to supply multiple criteria.
+
+4. **JSON array string (ensure proper shell quoting):**
+
+   ```bash
+   --criteria '["Display birth date", "Format as dd/MM/yyyy"]'
+   ```
+
+**Response `data` (`status: "saved"`):**
+
+```json
+{
+  "status": "saved",
+  "project_id": "demo-crm",
+  "module": "students",
+  "requirement_id": "REQ-STU-0001",
+  "file": "E:\\Web\\demo-crm\\requirements\\students\\student-requirement.md",
+  "fingerprint": "a1b2c3d4e5f60718293a",
+  "classification_confidence": 0.74
+}
+```
+
+**Response `data` (Not Saved — Duplicate or Ambiguous):**
+
+- `"status": "duplicate"` — Exact SHA-256 normalized fingerprint (`<!-- arr-fingerprint:... -->`) already exists in the module file.
+- `"status": "possible_duplicate"` — Normalized request text matches existing text in the module file; no write is performed.
+- `"status": "needs_clarification"` — Classification failed validation gate; no write is performed.
+
+```json
+{
+  "status": "duplicate",
+  "project_id": "demo-crm",
+  "module": "students",
+  "file": "E:\\Web\\demo-crm\\requirements\\students\\student-requirement.md",
+  "fingerprint": "a1b2c3d4e5f60718293a",
+  "message": "Exact request already saved."
+}
+```
+
+---
+
+### 6. `arr search`
+
+Search previously saved requirements across all configured module Markdown files in the project. Matching is diacritic- and case-insensitive.
+
+**Syntax:**
+
+```bash
+arr search --query QUERY [--project PROJECT_ID] [--limit LIMIT] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--query QUERY` | Yes | — | Search text to match against requirement lines. |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Registered project ID. |
+| `--limit LIMIT` | No | `20` | Maximum number of matching lines returned (clamped to `1..100`). |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr search --query "birth-date" --limit 10 --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "results": [
+    {
+      "module": "students",
+      "file": "E:\\Web\\demo-crm\\requirements\\students\\student-requirement.md",
+      "line": 12,
+      "text": "## REQ-STU-0001: Add birth-date column to student list"
+    }
+  ]
+}
+```

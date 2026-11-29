@@ -1,0 +1,414 @@
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from requirement_router import cli, core  # noqa: E402
+
+
+class CliTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self._tmp.name)
+        self.app_home = self.tmp_path / "arr_home"
+        self.registry_path = self.app_home / "projects.json"
+        self.project_dir = self.tmp_path / "demo-crm"
+        self.project_dir.mkdir(parents=True, exist_ok=True)
+        self.outside_dir = self.tmp_path / "outside"
+        self.outside_dir.mkdir(parents=True, exist_ok=True)
+        self._orig_cwd = Path.cwd()
+
+        self._patches = [
+            mock.patch.object(core, "APP_HOME", self.app_home),
+            mock.patch.object(core, "REGISTRY_PATH", self.registry_path),
+        ]
+        for p in self._patches:
+            p.start()
+
+    def tearDown(self) -> None:
+        os.chdir(self._orig_cwd)
+        for p in reversed(self._patches):
+            p.stop()
+        self._tmp.cleanup()
+
+    def run_cli(self, argv: list[str], cwd: Path | None = None) -> tuple[int, dict, str]:
+        if cwd is not None:
+            os.chdir(cwd)
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = cli.main(argv)
+        raw_out = stdout.getvalue().strip()
+        payload = json.loads(raw_out)
+        return rc, payload, stderr.getvalue()
+
+    def test_cli_envelope(self) -> None:
+        ok = cli.cli_envelope(True, {"x": 1})
+        self.assertEqual(ok, {"success": True, "data": {"x": 1}, "error": None})
+
+        err = cli.cli_envelope(False, {"ignored": True}, code="PROJECT_NOT_FOUND", message="missing")
+        self.assertEqual(
+            err,
+            {
+                "success": False,
+                "data": None,
+                "error": {"code": "PROJECT_NOT_FOUND", "message": "missing"},
+            },
+        )
+
+    def test_parse_list_arg(self) -> None:
+        self.assertEqual(cli.parse_list_arg(None), [])
+        self.assertEqual(cli.parse_list_arg(""), [])
+        self.assertEqual(cli.parse_list_arg('["a", "b"]'), ["a", "b"])
+        self.assertEqual(cli.parse_list_arg('["Given A, do B", "Then C"]'), ["Given A, do B", "Then C"])
+        self.assertEqual(
+            cli.parse_list_arg('["Given A, do B", "Then C"]', allow_comma=True),
+            ["Given A, do B", "Then C"],
+        )
+        self.assertEqual(cli.parse_list_arg("a; b; "), ["a", "b"])
+        self.assertEqual(cli.parse_list_arg("Given X, do Y"), ["Given X, do Y"])
+        self.assertEqual(cli.parse_list_arg("a, b"), ["a, b"])
+        self.assertEqual(cli.parse_list_arg("a, b", allow_comma=True), ["a", "b"])
+        self.assertEqual(cli.parse_list_arg(["first", "second"]), ["first", "second"])
+        self.assertEqual(cli.parse_list_arg(['["a", "b"]', "c; d"]), ["a", "b", "c", "d"])
+        self.assertEqual(cli.parse_list_arg("a, 1; b, 2"), ["a, 1", "b, 2"])
+        self.assertEqual(cli.parse_list_arg("a, 1; b, 2", allow_comma=True), ["a, 1", "b, 2"])
+
+    def test_register_cwd_and_explicit_flags(self) -> None:
+        rc, payload, stderr = self.run_cli(["register", "."], cwd=self.project_dir)
+        self.assertEqual(rc, 0)
+        self.assertEqual(stderr, "")
+        self.assertTrue(payload["success"])
+        self.assertIsNone(payload["error"])
+        self.assertEqual(payload["data"]["project_id"], "demo-crm")
+        self.assertTrue(payload["data"]["created_config"])
+
+        other = self.tmp_path / "Billing App"
+        other.mkdir()
+        rc2, payload2, _ = self.run_cli(
+            ["register", "--path", str(other), "--id", "billing", "--name", "Billing"]
+        )
+        self.assertEqual(rc2, 0)
+        self.assertTrue(payload2["success"])
+        self.assertEqual(payload2["data"]["project_id"], "billing")
+        self.assertEqual(payload2["data"]["name"], "Billing")
+        self.assertTrue(payload2["data"]["created_config"])
+
+        rc3, payload3, _ = self.run_cli(["register", "--path", str(other), "--id", "billing"])
+        self.assertEqual(rc3, 0)
+        self.assertFalse(payload3["data"]["created_config"])
+
+    def test_list_projects_and_alias(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        for cmd in ("list-projects", "list"):
+            rc, payload, stderr = self.run_cli([cmd])
+            self.assertEqual(rc, 0)
+            self.assertEqual(stderr, "")
+            self.assertTrue(payload["success"])
+            self.assertEqual(payload["data"]["registry"], str(self.registry_path))
+            projects = payload["data"]["projects"]
+            self.assertEqual(len(projects), 1)
+            self.assertEqual(projects[0]["id"], "demo-crm")
+            self.assertTrue(projects[0]["exists"])
+            self.assertTrue(projects[0]["enabled"])
+            self.assertEqual(Path(projects[0]["root"]), self.project_dir.resolve())
+
+    def test_list_modules_auto_detect_and_alias(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        nested = self.project_dir / "src" / "app"
+        nested.mkdir(parents=True)
+
+        rc, payload, _ = self.run_cli(["list-modules"], cwd=nested)
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["project_id"], "demo-crm")
+        module_ids = [m["id"] for m in payload["data"]["modules"]]
+        self.assertIn("students", module_ids)
+
+        rc2, payload2, _ = self.run_cli(["modules", "--project", "demo-crm"], cwd=self.outside_dir)
+        self.assertEqual(rc2, 0)
+        self.assertEqual(payload2["data"]["project_id"], "demo-crm")
+
+    def test_classify_request_and_text(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+
+        rc, payload, _ = self.run_cli(
+            ["classify", "--request", "Danh sách học viên: thêm cột ngày sinh"],
+            cwd=self.project_dir,
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["status"], "classified")
+        self.assertEqual(payload["data"]["module"], "students")
+
+        rc2, payload2, _ = self.run_cli(
+            [
+                "classify",
+                "--project",
+                "demo-crm",
+                "--text",
+                "Bổ sung field phone",
+                "--module",
+                "teachers",
+                "--type",
+                "feature",
+            ],
+            cwd=self.outside_dir,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(payload2["data"]["status"], "classified")
+        self.assertEqual(payload2["data"]["module"], "teachers")
+
+    def test_save_multiple_criteria_and_related(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+
+        rc, payload, _ = self.run_cli(
+            [
+                "save",
+                "--module",
+                "students",
+                "--title",
+                "Thêm cột ngày sinh",
+                "--request",
+                "Danh sách học viên: thêm cột ngày sinh",
+                "--description",
+                "Hiển thị ngày sinh trong bảng.",
+                "--type",
+                "ui",
+                "--criteria",
+                "Hiển thị ngày sinh",
+                "--criteria",
+                "Định dạng dd/MM/yyyy",
+                "--related",
+                "teachers,permissions",
+            ],
+            cwd=self.project_dir,
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["status"], "saved")
+        self.assertEqual(payload["data"]["requirement_id"], "REQ-STU-0001")
+
+        saved_text = Path(payload["data"]["file"]).read_text(encoding="utf-8")
+        self.assertIn("- [ ] Hiển thị ngày sinh", saved_text)
+        self.assertIn("- [ ] Định dạng dd/MM/yyyy", saved_text)
+        self.assertIn("teachers, permissions", saved_text)
+
+        # Also verify JSON array criteria and omitted --request defaulting to title
+        rc2, payload2, _ = self.run_cli(
+            [
+                "save",
+                "--module",
+                "teachers",
+                "--title",
+                "Export teacher roster to CSV",
+                "--criteria",
+                '["Download CSV file", "Include active teachers only"]',
+            ],
+            cwd=self.project_dir,
+        )
+        self.assertEqual(rc2, 0)
+        self.assertEqual(payload2["data"]["status"], "saved")
+        saved_teacher = Path(payload2["data"]["file"]).read_text(encoding="utf-8")
+        self.assertIn("- [ ] Download CSV file", saved_teacher)
+        self.assertIn("- [ ] Include active teachers only", saved_teacher)
+
+    def test_save_preserves_commas_in_criteria(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+
+        rc, payload, _ = self.run_cli(
+            [
+                "save",
+                "--module",
+                "students",
+                "--title",
+                "Validate student email format",
+                "--criteria",
+                "Given X, do Y",
+                "--criteria",
+                '["Given A, do B", "When C, return 200"]',
+                "--related",
+                "teachers,permissions",
+            ],
+            cwd=self.project_dir,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(payload["data"]["status"], "saved")
+        saved_text = Path(payload["data"]["file"]).read_text(encoding="utf-8")
+        self.assertIn("- [ ] Given X, do Y", saved_text)
+        self.assertIn("- [ ] Given A, do B", saved_text)
+        self.assertIn("- [ ] When C, return 200", saved_text)
+        self.assertIn("teachers, permissions", saved_text)
+
+    def test_search_and_limit(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        self.run_cli(
+            [
+                "save",
+                "--module",
+                "students",
+                "--title",
+                "Thêm cột ngày sinh",
+                "--request",
+                "Danh sách học viên: thêm cột ngày sinh",
+            ],
+            cwd=self.project_dir,
+        )
+
+        rc, payload, _ = self.run_cli(
+            ["search", "--query", "ngày sinh", "--limit", "5"],
+            cwd=self.project_dir,
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertGreaterEqual(len(payload["data"]["results"]), 1)
+
+    def test_json_flag_top_level_and_subcommand(self) -> None:
+        rc1, payload1, _ = self.run_cli(["--json", "register", "."], cwd=self.project_dir)
+        self.assertEqual(rc1, 0)
+        self.assertTrue(payload1["success"])
+
+        rc2, payload2, _ = self.run_cli(["list-projects", "--json"])
+        self.assertEqual(rc2, 0)
+        self.assertTrue(payload2["success"])
+
+        rc3, payload3, _ = self.run_cli(["--json", "list-modules", "--json"], cwd=self.project_dir)
+        self.assertEqual(rc3, 0)
+        self.assertTrue(payload3["success"])
+
+    def test_error_envelopes_and_exit_code_1(self) -> None:
+        # Missing subcommand -> INVALID_ARGUMENT
+        rc, payload, stderr = self.run_cli([])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stderr, "")
+        self.assertFalse(payload["success"])
+        self.assertIsNone(payload["data"])
+        self.assertEqual(payload["error"]["code"], "INVALID_ARGUMENT")
+
+        # Unknown subcommand -> INVALID_ARGUMENT
+        rc, payload, stderr = self.run_cli(["unknown-cmd"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stderr, "")
+        self.assertFalse(payload["success"])
+        self.assertIsNone(payload["data"])
+        self.assertEqual(payload["error"]["code"], "INVALID_ARGUMENT")
+
+        # Missing required flag -> INVALID_ARGUMENT
+        rc, payload, stderr = self.run_cli(["save", "--module", "students"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stderr, "")
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "INVALID_ARGUMENT")
+
+        # Unresolved project when CWD is outside registered projects -> PROJECT_UNRESOLVED
+        rc, payload, _ = self.run_cli(["list-modules"], cwd=self.outside_dir)
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "PROJECT_UNRESOLVED")
+
+        # Non-existent project -> PROJECT_NOT_FOUND
+        rc, payload, _ = self.run_cli(["list-modules", "--project", "missing-proj"])
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "PROJECT_NOT_FOUND")
+
+        # Empty or whitespace --project -> PROJECT_UNRESOLVED (even inside a registered project)
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        for empty_proj in ("", "   "):
+            rc, payload, _ = self.run_cli(["list-modules", "--project", empty_proj], cwd=self.project_dir)
+            self.assertEqual(rc, 1)
+            self.assertFalse(payload["success"])
+            self.assertEqual(payload["error"]["code"], "PROJECT_UNRESOLVED")
+
+        # Unsafe path -> UNSAFE_PATH
+        modules_path = self.project_dir / ".requirement-router" / "modules.json"
+        modules_data = json.loads(modules_path.read_text(encoding="utf-8"))
+        modules_data["modules"][0]["file"] = "../../outside.md"
+        modules_path.write_text(json.dumps(modules_data), encoding="utf-8")
+        rc, payload, _ = self.run_cli(["list-modules", "--project", "demo-crm"])
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "UNSAFE_PATH")
+
+        # Invalid configuration -> INVALID_CONFIGURATION
+        modules_path.write_text("{bad json", encoding="utf-8")
+        rc, payload, _ = self.run_cli(["list-modules", "--project", "demo-crm"])
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "INVALID_CONFIGURATION")
+
+        # Empty request -> ROUTER_ERROR
+        rc, payload, _ = self.run_cli(
+            ["classify", "--project", "demo-crm", "--request", "   "]
+        )
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "ROUTER_ERROR")
+
+        # Invalid integer argument for --limit -> INVALID_ARGUMENT
+        rc, payload, stderr = self.run_cli(["search", "--query", "x", "--limit", "abc"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stderr, "")
+        self.assertFalse(payload["success"])
+        self.assertIsNone(payload["data"])
+        self.assertEqual(payload["error"]["code"], "INVALID_ARGUMENT")
+
+        # Unknown flag -> INVALID_ARGUMENT
+        rc, payload, stderr = self.run_cli(["list-projects", "--unknown"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stderr, "")
+        self.assertFalse(payload["success"])
+        self.assertIsNone(payload["data"])
+        self.assertEqual(payload["error"]["code"], "INVALID_ARGUMENT")
+
+        # Registering a nonexistent path -> ROUTER_ERROR
+        nonexistent_path = str(self.tmp_path / "nonexistent" / "path")
+        rc, payload, stderr = self.run_cli(["register", "--path", nonexistent_path])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stderr, "")
+        self.assertFalse(payload["success"])
+        self.assertIsNone(payload["data"])
+        self.assertEqual(payload["error"]["code"], "ROUTER_ERROR")
+
+    def test_module_entrypoint_exit_codes(self) -> None:
+        env = os.environ.copy()
+        existing_pp = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = f"{SRC_DIR}{os.pathsep}{existing_pp}" if existing_pp else str(SRC_DIR)
+
+        for module_name in ("requirement_router", "requirement_router.cli"):
+            fail_proc = subprocess.run(
+                [sys.executable, "-m", module_name, "unknown-cmd"],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(fail_proc.returncode, 1)
+            fail_payload = json.loads(fail_proc.stdout.strip())
+            self.assertFalse(fail_payload["success"])
+            self.assertEqual(fail_payload["error"]["code"], "INVALID_ARGUMENT")
+
+            ok_proc = subprocess.run(
+                [sys.executable, "-m", module_name, "--version"],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(ok_proc.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
