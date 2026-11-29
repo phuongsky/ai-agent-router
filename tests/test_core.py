@@ -142,6 +142,148 @@ class CoreTestCase(unittest.TestCase):
         with self.assertRaises(core.RouterError):
             core.auto_register_project(path=missing_dir)
 
+    def test_scan_project(self) -> None:
+        # Set up a sample project structure
+        proj_dir = self.tmp_path / "sample-app"
+        proj_dir.mkdir()
+        (proj_dir / "package.json").write_text('{"name": "sample"}', encoding="utf-8")
+        (proj_dir / "README.md").write_text("# Sample App", encoding="utf-8")
+        (proj_dir / ".env").write_text("SECRET=123", encoding="utf-8")
+        (proj_dir / "server.key").write_text("PRIVATE KEY", encoding="utf-8")
+
+        features_dir = proj_dir / "src" / "features" / "orders"
+        features_dir.mkdir(parents=True)
+        (features_dir / "order.service.ts").write_text("// service", encoding="utf-8")
+
+        models_dir = proj_dir / "app" / "Models"
+        models_dir.mkdir(parents=True)
+        (models_dir / "Order.php").write_text("<?php class Order {}", encoding="utf-8")
+
+        routes_dir = proj_dir / "routes"
+        routes_dir.mkdir()
+        (routes_dir / "web.php").write_text("<?php Route::get('/orders');", encoding="utf-8")
+
+        node_modules = proj_dir / "node_modules" / "express"
+        node_modules.mkdir(parents=True)
+        (node_modules / "index.js").write_text("// express", encoding="utf-8")
+
+        core.register_project("sample-app", "Sample App", str(proj_dir))
+
+        scan_result = core.scan_project("sample-app")
+        self.assertEqual(scan_result["project_id"], "sample-app")
+        manifest_paths = [m["path"] for m in scan_result["manifests"]]
+        self.assertIn("package.json", manifest_paths)
+        self.assertIn("app/Models/Order.php", scan_result["model_files"])
+        self.assertIn("routes/web.php", scan_result["route_files"])
+        self.assertIn("README.md", scan_result["docs"])
+
+        # Check candidate_dirs
+        candidate_paths = [c["path"] for c in scan_result["candidate_dirs"]]
+        self.assertIn("src/features/orders", candidate_paths)
+        self.assertIn("app/Models", candidate_paths)
+
+        # Ensure secrets and node_modules are ignored
+        all_reported = (
+            scan_result["model_files"]
+            + scan_result["route_files"]
+            + scan_result["docs"]
+            + [m["path"] for m in scan_result["manifests"]]
+            + [c["path"] for c in scan_result["candidate_dirs"]]
+        )
+        for item in all_reported:
+            self.assertFalse(item.startswith("node_modules"))
+            self.assertNotIn(".env", item)
+            self.assertNotIn("server.key", item)
+
+    def test_add_modules(self) -> None:
+        proj_dir = self.tmp_path / "mod-app"
+        proj_dir.mkdir()
+        core.register_project("mod-app", "Mod App", str(proj_dir))
+
+        # Add valid new modules
+        batch = [
+            {
+                "id": "orders",
+                "name": "Orders",
+                "file": ".requirement-router/requirements/orders/orders-requirement.md",
+                "aliases": ["orders", "order", "đơn hàng", "don hang"],
+            },
+            {
+                "id": "calendar",
+                "name": "Calendar",
+                "file": ".requirement-router/requirements/calendar/calendar-requirement.md",
+                "aliases": ["calendar", "lịch", "lich"],
+            },
+        ]
+        res = core.add_modules("mod-app", batch)
+        self.assertIn("orders", res["added"])
+        self.assertIn("calendar", res["added"])
+        self.assertEqual(res["skipped"], [])
+        self.assertEqual(res["rejected"], [])
+
+        # Test duplicate ID skip and alias conflict rejection
+        batch2 = [
+            {
+                "id": "orders",  # duplicate ID -> skipped_existing
+                "name": "Orders Duplicate",
+                "file": ".requirement-router/requirements/orders/orders.md",
+                "aliases": ["orders-new"],
+            },
+            {
+                "id": "sales-conflict",  # alias conflict with existing 'orders' alias 'don hang'
+                "name": "Sales Conflict",
+                "file": ".requirement-router/requirements/sales/sales.md",
+                "aliases": ["don hang", "sales"],
+            },
+            {
+                "id": "invoices",  # valid new module
+                "name": "Invoices",
+                "file": ".requirement-router/requirements/invoices/invoices.md",
+                "aliases": ["invoices", "invoice", "hóa đơn", "hoa don"],
+            },
+        ]
+        res2 = core.add_modules("mod-app", batch2)
+        self.assertIn("invoices", res2["added"])
+        self.assertEqual(res2["skipped"], [{"id": "orders", "reason": "skipped_existing"}])
+        self.assertEqual(len(res2["rejected"]), 1)
+        self.assertEqual(res2["rejected"][0]["id"], "sales-conflict")
+        self.assertEqual(res2["rejected"][0]["code"], "ALIAS_CONFLICT")
+
+        # Test dry-run: leaves modules.json unchanged
+        before_count = len(core.get_modules(core.get_project("mod-app")))
+        dry_batch = [
+            {
+                "id": "dry-module",
+                "name": "Dry Module",
+                "file": ".requirement-router/requirements/dry/dry.md",
+                "aliases": ["dry"],
+            }
+        ]
+        dry_res = core.add_modules("mod-app", dry_batch, dry_run=True)
+        self.assertIn("dry-module", dry_res["added"])
+        after_count = len(core.get_modules(core.get_project("mod-app")))
+        self.assertEqual(before_count, after_count)
+
+    def test_add_modules_validation_errors(self) -> None:
+        proj_dir = self.tmp_path / "val-app"
+        proj_dir.mkdir()
+        core.register_project("val-app", "Val App", str(proj_dir))
+
+        # Invalid ID (capital letters, symbols)
+        bad_id = [{"id": "Bad_ID", "name": "Bad", "file": ".requirement-router/r.md", "aliases": ["bad"]}]
+        with self.assertRaises(core.RouterError):
+            core.add_modules("val-app", bad_id)
+
+        # Unsafe path
+        bad_path = [{"id": "unsafe", "name": "Unsafe", "file": "../../outside.md", "aliases": ["unsafe"]}]
+        with self.assertRaises(core.RouterError):
+            core.add_modules("val-app", bad_path)
+
+        # Unknown keys
+        extra_keys = [{"id": "extra", "name": "Extra", "file": ".requirement-router/r.md", "aliases": ["extra"], "unknown": True}]
+        with self.assertRaises(core.RouterError):
+            core.add_modules("val-app", extra_keys)
+
 
 if __name__ == "__main__":
     unittest.main()

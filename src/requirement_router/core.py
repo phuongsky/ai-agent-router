@@ -412,3 +412,306 @@ def search_requirements(project_id: str, query: str, limit: int = 20) -> dict[st
                 if len(results) >= max(1, min(limit, 100)):
                     return {"results": results}
     return {"results": results}
+
+
+_BUILTIN_IGNORES = {
+    ".git", "node_modules", "vendor", "dist", "build", ".next",
+    "target", "bin", "obj", "__pycache__", ".venv", ".idea", ".vscode",
+    ".requirement-router", ".cache", ".turbo", ".nuxt", "coverage",
+}
+
+_MANIFEST_KINDS: dict[str, str] = {
+    "package.json": "node",
+    "pyproject.toml": "python",
+    "requirements.txt": "python",
+    "setup.py": "python",
+    "composer.json": "php",
+    "Cargo.toml": "rust",
+    "go.mod": "go",
+    "pom.xml": "jvm",
+    "build.gradle": "jvm",
+    "build.gradle.kts": "jvm",
+    "Gemfile": "ruby",
+    "mix.exs": "elixir",
+}
+
+
+def _is_secret_file(name: str) -> bool:
+    lower = name.lower()
+    return (
+        lower.startswith(".env")
+        or lower.endswith(".pem")
+        or lower.endswith(".key")
+        or lower.startswith("id_rsa")
+        or lower.startswith("credentials")
+        or lower.startswith("secrets")
+    )
+
+
+def _determine_candidate_role(path_posix: str) -> str:
+    lower = path_posix.lower()
+    parts = lower.split("/")
+    last = parts[-1]
+    if "feature" in parts or "features" in parts:
+        return "feature"
+    if "module" in parts or "modules" in parts:
+        return "module"
+    if "controller" in last or "controllers" in parts:
+        return "controllers"
+    if "model" in last or "models" in parts or "entities" in parts or "entity" in parts:
+        return "models"
+    if "route" in last or "routes" in parts or "api" in parts:
+        return "routes"
+    if "page" in last or "pages" in parts or "view" in last or "views" in parts:
+        return "pages"
+    if "component" in last or "components" in parts:
+        return "components"
+    if "migration" in last or "migrations" in parts:
+        return "migrations"
+    if "doc" in last or "docs" in parts:
+        return "docs"
+    return "other"
+
+
+def scan_project(
+    project_id: str,
+    max_depth: int = 3,
+    max_entries: int = 500,
+) -> dict[str, Any]:
+    """Scan workspace structure (read-only) to help an agent infer business modules."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+
+    manifests: list[dict[str, str]] = []
+    top_dirs: list[dict[str, Any]] = []
+    candidate_dirs: list[dict[str, Any]] = []
+    model_files: list[str] = []
+    route_files: list[str] = []
+    docs: list[str] = []
+    entry_count = 0
+    truncated = False
+
+    # Read gitignore if present
+    gitignore_rules: set[str] = set()
+    gi_path = root / ".gitignore"
+    if gi_path.is_file():
+        try:
+            for line in gi_path.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped and not stripped.startswith("#"):
+                    gitignore_rules.add(stripped.rstrip("/"))
+        except OSError:
+            pass
+
+    def is_ignored_dir(name: str) -> bool:
+        return name in _BUILTIN_IGNORES or name in gitignore_rules
+
+    # Walk directory tree up to max_depth
+    for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+        current_dir = Path(dirpath)
+        try:
+            rel_dir = current_dir.relative_to(root)
+        except ValueError:
+            continue
+
+        depth = len(rel_dir.parts)
+        # Filter dirnames in-place to avoid descending into ignored directories
+        dirnames[:] = [d for d in dirnames if not is_ignored_dir(d)]
+
+        if depth >= max_depth:
+            dirnames.clear()
+
+        # Count files in this directory (excluding secrets)
+        valid_files = [f for f in filenames if not _is_secret_file(f)]
+        file_count = len(valid_files)
+
+        rel_dir_posix = rel_dir.as_posix()
+        if depth == 1 and rel_dir_posix != ".":
+            top_dirs.append({"path": rel_dir_posix, "file_count": file_count})
+
+        # Check candidate dir role
+        if rel_dir_posix != ".":
+            role = _determine_candidate_role(rel_dir_posix)
+            if role != "other":
+                candidate_dirs.append({
+                    "path": rel_dir_posix,
+                    "role": role,
+                    "file_count": file_count,
+                })
+
+        for fname in valid_files:
+            entry_count += 1
+            if entry_count > max_entries:
+                truncated = True
+                break
+
+            rel_file = (rel_dir / fname).as_posix()
+            lower_file = fname.lower()
+
+            if fname in _MANIFEST_KINDS:
+                manifests.append({"path": rel_file, "kind": _MANIFEST_KINDS[fname]})
+
+            parts_lower = [p.lower() for p in rel_dir.parts]
+            if (
+                "models" in parts_lower
+                or "model" in parts_lower
+                or "entities" in parts_lower
+                or "entity" in parts_lower
+                or "model" in lower_file
+                or lower_file.endswith(".entity.ts")
+                or lower_file.endswith(".entity.js")
+            ):
+                model_files.append(rel_file)
+
+            if (
+                "routes" in parts_lower
+                or "route" in parts_lower
+                or lower_file.endswith("route.ts")
+                or lower_file.endswith("route.js")
+                or lower_file == "web.php"
+                or lower_file == "api.php"
+                or lower_file == "urls.py"
+            ):
+                route_files.append(rel_file)
+
+            if (
+                lower_file.startswith("readme")
+                or "docs" in parts_lower
+                or (depth <= 2 and lower_file.endswith(".md"))
+            ):
+                docs.append(rel_file)
+
+        if truncated:
+            break
+
+    return {
+        "project_id": project_id,
+        "root": ".",
+        "manifests": manifests,
+        "top_dirs": top_dirs,
+        "candidate_dirs": candidate_dirs,
+        "model_files": model_files,
+        "route_files": route_files,
+        "docs": docs,
+        "truncated": truncated,
+    }
+
+
+def add_modules(
+    project_id: str,
+    new_modules: list[dict[str, Any]],
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Append new modules to .requirement-router/modules.json, validating schema and alias conflicts."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+
+    if not isinstance(new_modules, list):
+        raise RouterError("Input must be a list of module definitions.")
+
+    # Validate each module schema first
+    allowed_keys = {"id", "name", "file", "aliases"}
+    clean_input: list[dict[str, Any]] = []
+    for idx, mod in enumerate(new_modules):
+        if not isinstance(mod, dict):
+            raise RouterError(f"Module #{idx} must be a JSON object.")
+        unknown = set(mod.keys()) - allowed_keys
+        if unknown:
+            raise RouterError(f"Module #{idx} contains unknown keys: {', '.join(sorted(unknown))}")
+
+        mod_id = str(mod.get("id", "")).strip()
+        if not re.fullmatch(r"^[a-z0-9]+(-[a-z0-9]+)*$", mod_id) or len(mod_id) > 40:
+            raise RouterError(f"Invalid module id '{mod_id}': must match '^[a-z0-9]+(-[a-z0-9]+)*$' and length <= 40.")
+
+        name = str(mod.get("name", "")).strip()
+        if not name:
+            raise RouterError(f"Module '{mod_id}' name must be a non-empty string.")
+
+        file_path = str(mod.get("file", "")).strip()
+        if not file_path.endswith(".md") or ".." in file_path or file_path.startswith("/") or "\\" in file_path:
+            raise RouterError(f"Module '{mod_id}' file must be a relative POSIX path ending in .md: {file_path}")
+        safe_path(root, file_path)
+
+        raw_aliases = mod.get("aliases", [])
+        if not isinstance(raw_aliases, list):
+            raise RouterError(f"Module '{mod_id}' aliases must be a list of strings.")
+
+        aliases: list[str] = []
+        for alias in raw_aliases:
+            ca = str(alias).strip().lower()
+            if ca and ca not in aliases:
+                aliases.append(ca)
+
+        clean_input.append({
+            "id": mod_id,
+            "name": name,
+            "file": file_path,
+            "aliases": aliases,
+        })
+
+    # Read existing modules
+    config_dir = root / CONFIG_NAME
+    config_dir.mkdir(parents=True, exist_ok=True)
+    modules_path = config_dir / MODULES_NAME
+    existing_data = read_json(modules_path, default={"schema_version": 1, "modules": []})
+    existing_modules = existing_data.get("modules", [])
+
+    existing_ids = {m["id"].casefold(): m["id"] for m in existing_modules}
+    existing_alias_map: dict[str, str] = {}
+    for m in existing_modules:
+        m_id = m["id"]
+        existing_alias_map[m_id.casefold()] = m_id
+        for a in m.get("aliases", []):
+            existing_alias_map[a.casefold()] = m_id
+
+    added_modules: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    rejected: list[dict[str, str]] = []
+
+    for mod in clean_input:
+        mid = mod["id"]
+        mid_cf = mid.casefold()
+
+        # Check existing ID
+        if mid_cf in existing_ids:
+            skipped.append({"id": mid, "reason": "skipped_existing"})
+            continue
+
+        # Check alias conflicts against existing and currently added modules
+        conflict_alias: str | None = None
+        conflicting_mod: str | None = None
+        for a in mod["aliases"]:
+            a_cf = a.casefold()
+            if a_cf in existing_alias_map:
+                conflict_alias = a
+                conflicting_mod = existing_alias_map[a_cf]
+                break
+
+        if conflict_alias is not None:
+            rejected.append({
+                "id": mid,
+                "code": "ALIAS_CONFLICT",
+                "message": f"alias '{conflict_alias}' already used by module '{conflicting_mod}'",
+            })
+            continue
+
+        # No conflict - add to current batch and register aliases
+        added_modules.append(mod)
+        existing_alias_map[mid_cf] = mid
+        for a in mod["aliases"]:
+            existing_alias_map[a.casefold()] = mid
+
+    total_modules = len(existing_modules) + len(added_modules)
+
+    if not dry_run and added_modules:
+        updated_modules = existing_modules + added_modules
+        write_json_atomic(modules_path, {"schema_version": 1, "modules": updated_modules})
+
+    return {
+        "project_id": project_id,
+        "dry_run": dry_run,
+        "added": [m["id"] for m in added_modules],
+        "skipped": skipped,
+        "rejected": rejected,
+        "total_modules": total_modules,
+    }

@@ -134,6 +134,18 @@ def build_parser() -> argparse.ArgumentParser:
     search_p.add_argument("--limit", type=int, default=20, help="Maximum number of results")
     _add_json_flag(search_p)
 
+    scan_p = sub.add_parser("scan", help="Read-only summary of the workspace structure")
+    scan_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    scan_p.add_argument("--max-depth", type=int, default=3, help="Directory depth to report (default: 3)")
+    scan_p.add_argument("--max-entries", type=int, default=500, help="Cap on reported paths (default: 500)")
+    _add_json_flag(scan_p)
+
+    add_mod_p = sub.add_parser("add-modules", help="Register new modules in .requirement-router/modules.json")
+    add_mod_p.add_argument("--modules-file", required=True, help="Path to JSON file with module definitions (or '-' for stdin)")
+    add_mod_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    add_mod_p.add_argument("--dry-run", action="store_true", help="Validate and report, write nothing")
+    _add_json_flag(add_mod_p)
+
     return parser
 
 
@@ -207,6 +219,37 @@ def _handle_search(args: argparse.Namespace) -> dict[str, Any]:
     return core.search_requirements(project["id"], args.query, limit=args.limit)
 
 
+def _handle_scan(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return core.scan_project(project["id"], max_depth=args.max_depth, max_entries=args.max_entries)
+
+
+def _handle_add_modules(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    if args.modules_file == "-":
+        raw = sys.stdin.read()
+    else:
+        mf_path = Path(args.modules_file).expanduser().resolve()
+        if not mf_path.is_file():
+            raise core.RouterError(f"Modules file does not exist: {mf_path}")
+        raw = mf_path.read_text(encoding="utf-8")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise core.RouterError(f"Invalid JSON in modules file: {exc}") from exc
+
+    if isinstance(data, dict):
+        modules = data.get("modules")
+        if not isinstance(modules, list):
+            raise core.RouterError("JSON object must contain a 'modules' array.")
+    elif isinstance(data, list):
+        modules = data
+    else:
+        raise core.RouterError("Modules file must contain a JSON object with 'modules' or a JSON array.")
+
+    return core.add_modules(project["id"], modules, dry_run=args.dry_run)
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -216,6 +259,8 @@ _HANDLERS = {
     "classify": _handle_classify,
     "save": _handle_save,
     "search": _handle_search,
+    "scan": _handle_scan,
+    "add-modules": _handle_add_modules,
 }
 
 

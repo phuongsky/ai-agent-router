@@ -127,6 +127,8 @@ when running without a local install.
 | `register` | — | Register a local project and initialize `.requirement-router/modules.json` if missing | `arr register . --json` |
 | `list-projects` | `list` | List all registered projects and directory availability | `arr list-projects --json` |
 | `list-modules` | `modules` | List modules, target files, and aliases (auto-resolves project from CWD unless `--project` is passed) | `arr list-modules --json` |
+| `scan` | — | Read-only scan of workspace structure to help infer business modules | `arr scan --json` |
+| `add-modules` | — | Append-only batch registration of new modules into `modules.json` | `arr add-modules --modules-file new_modules.json --json` |
 | `classify` | — | Validate semantic `--module` and `--type` against registered modules and local rules | `arr classify --request "Add birth-date column" --module students --type ui --json` |
 | `save` | — | Validate classification, check duplicates, and atomically append Markdown requirement | `arr save --module students --title "Add birth-date column" --type ui --criteria "Column visible" --json` |
 | `search` | — | Diacritic- and case-insensitive search across saved project requirement files | `arr search --query "birth-date" --limit 20 --json` |
@@ -139,6 +141,10 @@ when running without a local install.
   Lists all registered projects (`id`, `name`, `root`, `enabled`, `exists`) and registry path.
 - **`arr list-modules [--project PROJECT_ID] [--json]`**
   Lists configured modules for the current workspace project or `--project`.
+- **`arr scan [--project PROJECT_ID] [--max-depth N] [--max-entries N] [--json]`**
+  Scans workspace structure (manifests, candidate folders, routes, models, docs) respecting `.gitignore` and skipping secrets.
+- **`arr add-modules (--modules-file PATH | --modules-file -) [--project PROJECT_ID] [--dry-run] [--json]`**
+  Validates and appends new modules to `.requirement-router/modules.json`. Rejects alias collisions and skips existing IDs without modifying registered modules.
 - **`arr classify --request TEXT [--project PROJECT_ID] [--module MODULE] [--type TYPE] [--json]`**
   Validates `--module` against the project's module registry and keyword evidence (`--text` is an alias for `--request`). Returns `status: "classified"` or `status: "needs_clarification"`.
 - **`arr save --module MODULE --title TITLE [--request TEXT] [--description DESC] [--type TYPE] [--criteria CRITERIA ...] [--related RELATED ...] [--project PROJECT_ID] [--json]`**
@@ -169,6 +175,16 @@ Agent:
 
 A request "add teacher-in-charge column to student list" remains primarily `students`;
 `teachers` can be included via `--related teachers`.
+
+## Codebase Scanning & Automatic Module Discovery
+
+When working in an existing codebase, the `requirement-router` skill can discover business modules automatically instead of requiring you to write `.requirement-router/modules.json` by hand:
+
+1. **Scan workspace**: `arr scan --json` inspects manifests (`package.json`, `pyproject.toml`, etc.), candidate directories (`src/features/*`, `app/*`, `controllers`, `models`, `routes`), and documentation, while strictly ignoring secret files (`.env*`, keys, tokens) and build outputs.
+2. **Propose modules**: The agent groups discovered features into 5–15 business areas (Orders, Reports, Calendar, etc.) with relevant multilingual aliases.
+3. **Register modules atomically**: `arr add-modules --modules-file <file> --json` validates schema and alias uniqueness, skipping existing IDs and preventing collisions without modifying registered modules. All requirements are configured to reside safely inside `.requirement-router/requirements/<id>/`.
+
+See `skills/requirement-router/references/module-discovery.md` for full discovery heuristics.
 
 ## Classification and Confidence
 

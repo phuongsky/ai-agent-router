@@ -382,6 +382,122 @@ class CliTestCase(unittest.TestCase):
         self.assertIsNone(payload["data"])
         self.assertEqual(payload["error"]["code"], "ROUTER_ERROR")
 
+    def test_scan_cli(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        (self.project_dir / "package.json").write_text("{}", encoding="utf-8")
+        (self.project_dir / "src").mkdir(parents=True, exist_ok=True)
+        (self.project_dir / "src" / "index.ts").write_text("// entry", encoding="utf-8")
+
+        rc, payload, stderr = self.run_cli(["scan"], cwd=self.project_dir)
+        self.assertEqual(rc, 0)
+        self.assertEqual(stderr, "")
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["project_id"], "demo-crm")
+        manifest_paths = [m["path"] for m in payload["data"]["manifests"]]
+        self.assertIn("package.json", manifest_paths)
+        top_paths = [d["path"] for d in payload["data"]["top_dirs"]]
+        self.assertIn("src", top_paths)
+
+        # Scan with explicit project and limit options
+        rc, payload, _ = self.run_cli(
+            ["scan", "--project", "demo-crm", "--max-depth", "2", "--max-entries", "50"]
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+
+        # Scan nonexistent project -> PROJECT_NOT_FOUND
+        rc, payload, _ = self.run_cli(["scan", "--project", "nonexistent-project"])
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "PROJECT_NOT_FOUND")
+
+        # Scan outside without registered project -> PROJECT_UNRESOLVED
+        rc, payload, _ = self.run_cli(["scan"], cwd=self.outside_dir)
+        self.assertEqual(rc, 1)
+        self.assertFalse(payload["success"])
+        self.assertEqual(payload["error"]["code"], "PROJECT_UNRESOLVED")
+
+    def test_add_modules_cli(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+
+        modules_to_add = [
+            {
+                "id": "payments",
+                "name": "Payments Module",
+                "file": ".requirement-router/requirements/payments/payments-requirement.md",
+                "aliases": ["billing", "checkout"],
+            }
+        ]
+        batch_file = self.tmp_path / "new_modules.json"
+        batch_file.write_text(json.dumps(modules_to_add), encoding="utf-8")
+
+        # Dry-run
+        rc, payload, stderr = self.run_cli(
+            ["add-modules", "--project", "demo-crm", "--modules-file", str(batch_file), "--dry-run"]
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(stderr, "")
+        self.assertTrue(payload["success"])
+        self.assertTrue(payload["data"]["dry_run"])
+        self.assertEqual(payload["data"]["added"], ["payments"])
+
+        # Verify not yet actually registered
+        rc_list, payload_list, _ = self.run_cli(["list-modules", "--project", "demo-crm"])
+        self.assertEqual(rc_list, 0)
+        module_ids = [m["id"] for m in payload_list["data"]["modules"]]
+        self.assertNotIn("payments", module_ids)
+
+        # Real addition
+        rc, payload, stderr = self.run_cli(
+            ["add-modules", "--project", "demo-crm", "--modules-file", str(batch_file)]
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertFalse(payload["data"]["dry_run"])
+        self.assertEqual(payload["data"]["added"], ["payments"])
+
+        # Verify registered now
+        rc_list, payload_list, _ = self.run_cli(["list-modules", "--project", "demo-crm"])
+        self.assertEqual(rc_list, 0)
+        module_ids = [m["id"] for m in payload_list["data"]["modules"]]
+        self.assertIn("payments", module_ids)
+
+        # Stdin support ("-")
+        more_modules = [
+            {
+                "id": "inventory",
+                "name": "Inventory",
+                "file": ".requirement-router/requirements/inventory/inventory-requirement.md",
+                "aliases": ["stock", "warehouse"],
+            }
+        ]
+        with mock.patch("sys.stdin", io.StringIO(json.dumps(more_modules))):
+            rc, payload, _ = self.run_cli(
+                ["add-modules", "--project", "demo-crm", "--modules-file", "-"]
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(payload["success"])
+            self.assertEqual(payload["data"]["added"], ["inventory"])
+
+        # Alias conflict handled in rejected list with success: True
+        conflict_module = [
+            {
+                "id": "new-billing",
+                "name": "New Billing",
+                "file": ".requirement-router/requirements/new-billing/requirement.md",
+                "aliases": ["billing"],  # conflicts with payments
+            }
+        ]
+        conflict_file = self.tmp_path / "conflict.json"
+        conflict_file.write_text(json.dumps(conflict_module), encoding="utf-8")
+        rc, payload, _ = self.run_cli(
+            ["add-modules", "--project", "demo-crm", "--modules-file", str(conflict_file)]
+        )
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertEqual(len(payload["data"]["rejected"]), 1)
+        self.assertEqual(payload["data"]["rejected"][0]["code"], "ALIAS_CONFLICT")
+
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()
         existing_pp = env.get("PYTHONPATH", "")
