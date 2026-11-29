@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -901,4 +902,303 @@ def add_modules(
         "skipped": skipped,
         "rejected": rejected,
         "total_modules": total_modules,
+    }
+
+
+def get_sync_status(project_id: str) -> dict[str, Any]:
+    """Inspect Git tracking status of requirement files, detect duplicate IDs, and check context block freshness."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+
+    modules_data = get_modules(project)
+    file_paths: list[str] = [f"{CONFIG_NAME}/{MODULES_NAME}"]
+    for mod in modules_data:
+        mod_file = mod.get("file")
+        if mod_file and mod_file not in file_paths:
+            file_paths.append(mod_file)
+
+    # Check Git availability
+    git_available = False
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        git_available = proc.returncode == 0
+    except OSError:
+        git_available = False
+
+    git_statuses: dict[str, str] = {}
+    ignored_paths: set[str] = set()
+
+    if git_available:
+        try:
+            status_proc = subprocess.run(
+                ["git", "status", "--porcelain", "--"] + file_paths,
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            for line in status_proc.stdout.splitlines():
+                if len(line) >= 4:
+                    code = line[:2].strip()
+                    path_str = line[3:].strip().strip('"').replace("\\", "/")
+                    if code == "??":
+                        git_statuses[path_str] = "untracked"
+                    else:
+                        git_statuses[path_str] = "modified"
+
+            check_proc = subprocess.run(
+                ["git", "check-ignore", "--"] + file_paths,
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            for line in check_proc.stdout.splitlines():
+                stripped = line.strip().strip('"').replace("\\", "/")
+                if stripped:
+                    ignored_paths.add(stripped)
+        except OSError:
+            pass
+
+    files_report: list[dict[str, Any]] = []
+    for fp in file_paths:
+        full_path = safe_path(root, fp)
+        exists = full_path.is_file()
+        if not exists:
+            state = "missing"
+        elif not git_available:
+            state = "untracked"
+        elif fp in ignored_paths:
+            state = "ignored"
+        elif fp in git_statuses:
+            state = git_statuses[fp]
+        else:
+            state = "committed"
+        files_report.append({"path": fp, "exists": exists, "git_state": state})
+
+    # Scan for duplicate IDs across all module files
+    req_pattern = re.compile(r"^##\s+(REQ-[A-Za-z0-9]+-\d+)", re.MULTILINE)
+    id_locations: dict[str, list[dict[str, Any]]] = {}
+    for mod in modules_data:
+        mod_file = mod.get("file")
+        if not mod_file:
+            continue
+        try:
+            full_path = safe_path(root, mod_file)
+            if full_path.is_file():
+                lines = full_path.read_text(encoding="utf-8").splitlines()
+                for line_idx, line in enumerate(lines, 1):
+                    match = req_pattern.match(line)
+                    if match:
+                        rid = match.group(1)
+                        id_locations.setdefault(rid, []).append({"file": mod_file, "line": line_idx})
+        except (RouterError, OSError):
+            continue
+
+    duplicate_ids: list[dict[str, Any]] = [
+        {"id": rid, "locations": locs}
+        for rid, locs in sorted(id_locations.items())
+        if len(locs) > 1
+    ]
+
+    # Check context block in AGENTS.md
+    agents_path = root / "AGENTS.md"
+    block_exists = False
+    block_stale = True
+    if agents_path.is_file():
+        content = agents_path.read_text(encoding="utf-8")
+        has_begin = "<!-- arr:begin" in content
+        has_end = "<!-- arr:end -->" in content
+        if has_begin and has_end:
+            block_exists = True
+            # Verify if current module IDs are represented
+            match = re.search(r"<!-- arr:begin.*?-->(.*?)<!-- arr:end -->", content, re.DOTALL)
+            if match:
+                block_body = match.group(1)
+                all_found = all(m["id"] in block_body for m in modules_data)
+                block_stale = not all_found
+
+    return {
+        "project_id": project_id,
+        "git_available": git_available,
+        "files": files_report,
+        "has_uncommitted": any(f["git_state"] in ("modified", "untracked") for f in files_report),
+        "has_ignored": any(f["git_state"] == "ignored" for f in files_report),
+        "duplicate_ids": duplicate_ids,
+        "context_block": {
+            "exists": block_exists,
+            "stale": block_stale,
+            "target": "AGENTS.md",
+        },
+    }
+
+
+def _render_context_block(modules: list[dict[str, Any]]) -> str:
+    lines = [
+        "<!-- arr:begin v1 -->",
+        "### Requirements Index",
+        'Run `arr search --query "<keyword>"` before adding new requirements.',
+    ]
+    for m in sorted(modules, key=lambda x: x["id"]):
+        mid = m["id"]
+        mfile = m.get("file", "")
+        aliases = m.get("aliases", [])
+        alias_str = f" ({', '.join(aliases[:3])})" if aliases else ""
+        lines.append(f"- **{mid}**: `{mfile}`{alias_str}")
+    lines.append("<!-- arr:end -->")
+    return "\n".join(lines)
+
+
+def sync_context(
+    project_id: str,
+    targets: list[str] | None = None,
+    inline: bool = False,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Inject or update managed context block in AGENTS.md, CLAUDE.md, and GEMINI.md."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    modules_data = get_modules(project)
+
+    target_list = targets or ["AGENTS.md"]
+    targets_updated: list[str] = []
+    targets_created: list[str] = []
+
+    full_block = _render_context_block(modules_data)
+    import_block = "<!-- arr:begin v1 -->\n@AGENTS.md\n<!-- arr:end -->"
+
+    marker_re = re.compile(r"<!-- arr:begin.*?-->.*?<!-- arr:end -->", re.DOTALL)
+
+    for target_name in target_list:
+        clean_target = target_name.strip()
+        if not clean_target:
+            continue
+        target_path = safe_path(root, clean_target)
+        is_primary = clean_target.upper() == "AGENTS.MD"
+        block_to_inject = full_block if (is_primary or inline) else import_block
+
+        if not target_path.exists():
+            if not dry_run:
+                target_path.parent.mkdir(parents=True, exist_ok=True)
+                target_path.write_text(block_to_inject + "\n", encoding="utf-8")
+            targets_created.append(clean_target)
+            continue
+
+        content = target_path.read_text(encoding="utf-8")
+        has_begin = "<!-- arr:begin" in content
+        has_end = "<!-- arr:end -->" in content
+
+        if (has_begin and not has_end) or (has_end and not has_begin):
+            raise RouterError(
+                f"Marker corrupted in {clean_target}: found begin without end or vice-versa (MARKER_CORRUPT)."
+            )
+
+        if has_begin and has_end:
+            new_content = marker_re.sub(block_to_inject, content)
+        else:
+            delimiter = "\n\n" if content.endswith("\n") else "\n\n\n"
+            new_content = content + delimiter + block_to_inject + "\n"
+
+        if new_content != content:
+            if not dry_run:
+                target_path.write_text(new_content, encoding="utf-8")
+            targets_updated.append(clean_target)
+
+    block_bytes = len(full_block.encode("utf-8"))
+    size_warning = "Block size exceeds 2 KiB recommendation." if block_bytes > 2048 else None
+
+    return {
+        "project_id": project_id,
+        "dry_run": dry_run,
+        "targets_updated": targets_updated,
+        "targets_created": targets_created,
+        "block_bytes": block_bytes,
+        "size_warning": size_warning,
+    }
+
+
+def export_requirements(
+    project_id: str,
+    bundle: bool = True,
+    output_path: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Export all module requirements into a consolidated markdown document."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    modules_data = get_modules(project)
+
+    if output_path:
+        dest_path = safe_path(root, output_path)
+    else:
+        dest_path = root / CONFIG_NAME / "export" / "requirements-bundle.md"
+
+    pname = project.get("name", project_id)
+    lines: list[str] = [
+        f"# Requirements Bundle — {pname}",
+        "",
+        f"> Generated on {now_local()} by AI Requirement Router.",
+        "",
+        "## Table of Contents",
+        "",
+    ]
+
+    for m in sorted(modules_data, key=lambda x: x["id"]):
+        mid = m["id"]
+        mname = m.get("name", mid)
+        lines.append(f"- [{mname} (#{mid})](#module-{mid})")
+
+    lines.append("")
+    total_req_count = 0
+    req_header_re = re.compile(r"^##\s+(REQ-[A-Za-z0-9]+-\d+)", re.MULTILINE)
+
+    for m in sorted(modules_data, key=lambda x: x["id"]):
+        mid = m["id"]
+        mname = m.get("name", mid)
+        mfile = m.get("file", "")
+        lines.append(f'<a id="module-{mid}"></a>')
+        lines.append(f"## Module: {mname} (`{mid}`)")
+        lines.append(f"*File source: `{mfile}`*")
+        lines.append("")
+
+        full_path = safe_path(root, mfile)
+        if full_path.is_file():
+            content = full_path.read_text(encoding="utf-8").strip()
+            if content:
+                req_count = len(req_header_re.findall(content))
+                total_req_count += req_count
+                lines.append(content)
+            else:
+                lines.append("*No requirements recorded in this module yet.*")
+        else:
+            lines.append("*Module requirement file does not exist yet.*")
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+
+    bundle_text = "\n".join(lines)
+
+    if not dry_run:
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(dest_path.with_suffix(".tmp_text"), bundle_text)
+        os.replace(dest_path.with_suffix(".tmp_text"), dest_path)
+
+    try:
+        rel_output = dest_path.relative_to(root).as_posix()
+    except ValueError:
+        rel_output = str(dest_path)
+
+    return {
+        "project_id": project_id,
+        "dry_run": dry_run,
+        "output_file": rel_output,
+        "modules_exported": len(modules_data),
+        "requirements_count": total_req_count,
+        "total_bytes": len(bundle_text.encode("utf-8")),
     }

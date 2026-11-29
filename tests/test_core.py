@@ -292,6 +292,87 @@ class CoreTestCase(unittest.TestCase):
         with self.assertRaises(core.RouterError):
             core.add_modules("val-app", extra_keys)
 
+    def test_sync_status(self) -> None:
+        proj_dir = self.tmp_path / "sync-app"
+        proj_dir.mkdir()
+        core.register_project("sync-app", "Sync App", str(proj_dir))
+
+        # Add duplicate requirement IDs
+        req_file = proj_dir / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        req_file.parent.mkdir(parents=True, exist_ok=True)
+        req_file.write_text(
+            "## REQ-STU-0001: Student One\n\nContent\n\n## REQ-STU-0001: Student Duplicate\n\nContent 2",
+            encoding="utf-8",
+        )
+
+        status = core.get_sync_status("sync-app")
+        self.assertEqual(status["project_id"], "sync-app")
+        self.assertEqual(len(status["duplicate_ids"]), 1)
+        self.assertEqual(status["duplicate_ids"][0]["id"], "REQ-STU-0001")
+        self.assertEqual(len(status["duplicate_ids"][0]["locations"]), 2)
+        self.assertFalse(status["context_block"]["exists"])
+        self.assertTrue(status["context_block"]["stale"])
+
+    def test_sync_context(self) -> None:
+        proj_dir = self.tmp_path / "ctx-app"
+        proj_dir.mkdir()
+        core.register_project("ctx-app", "Ctx App", str(proj_dir))
+
+        # 1. Create AGENTS.md
+        res = core.sync_context("ctx-app", targets=["AGENTS.md"])
+        self.assertEqual(res["project_id"], "ctx-app")
+        self.assertIn("AGENTS.md", res["targets_created"])
+        agents_content = (proj_dir / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("<!-- arr:begin v1 -->", agents_content)
+        self.assertIn("<!-- arr:end -->", agents_content)
+        self.assertIn("Requirements Index", agents_content)
+
+        # 2. Update AGENTS.md with additional content preserved and outdated block
+        outdated_block = agents_content.replace("Requirements Index", "Old Index")
+        (proj_dir / "AGENTS.md").write_text("# Top Header\n\n" + outdated_block + "\n# Bottom Notes", encoding="utf-8")
+        res_update = core.sync_context("ctx-app", targets=["AGENTS.md"])
+        self.assertIn("AGENTS.md", res_update["targets_updated"])
+        updated_content = (proj_dir / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertTrue(updated_content.startswith("# Top Header"))
+        self.assertTrue(updated_content.endswith("# Bottom Notes"))
+        self.assertIn("Requirements Index", updated_content)
+
+        # 3. Secondary target import
+        res_claude = core.sync_context("ctx-app", targets=["CLAUDE.md"])
+        self.assertIn("CLAUDE.md", res_claude["targets_created"])
+        claude_content = (proj_dir / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("@AGENTS.md", claude_content)
+
+        # 4. Corrupted marker raises
+        (proj_dir / "AGENTS.md").write_text("<!-- arr:begin v1 --> missing end", encoding="utf-8")
+        with self.assertRaises(core.RouterError):
+            core.sync_context("ctx-app", targets=["AGENTS.md"])
+
+    def test_export_requirements(self) -> None:
+        proj_dir = self.tmp_path / "export-app"
+        proj_dir.mkdir()
+        core.register_project("export-app", "Export App", str(proj_dir))
+
+        req_file = proj_dir / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        req_file.parent.mkdir(parents=True, exist_ok=True)
+        req_file.write_text("## REQ-STU-0001: First Requirement\n\nAcceptance criteria.", encoding="utf-8")
+
+        # Dry run
+        dry_res = core.export_requirements("export-app", dry_run=True)
+        self.assertTrue(dry_res["dry_run"])
+        self.assertEqual(dry_res["requirements_count"], 1)
+        self.assertFalse((proj_dir / ".requirement-router" / "export" / "requirements-bundle.md").exists())
+
+        # Real export
+        res = core.export_requirements("export-app", dry_run=False)
+        self.assertFalse(res["dry_run"])
+        bundle_path = proj_dir / ".requirement-router" / "export" / "requirements-bundle.md"
+        self.assertTrue(bundle_path.is_file())
+        bundle_text = bundle_path.read_text(encoding="utf-8")
+        self.assertIn("# Requirements Bundle — Export App", bundle_text)
+        self.assertIn("Table of Contents", bundle_text)
+        self.assertIn("REQ-STU-0001: First Requirement", bundle_text)
+
 
 if __name__ == "__main__":
     unittest.main()

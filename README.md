@@ -26,6 +26,15 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr scan
 
 # 6. Đăng ký thêm module vào cấu hình (tự động đọc .requirement-router/new_modules.json, thêm --dry-run nếu muốn xem trước)
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules
+
+# 7. Kiểm tra trạng thái Git chia sẻ và phát hiện trùng lặp ID giữa các nhánh
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync status
+
+# 8. Đồng bộ mục lục module vào ngữ cảnh của các AI Agent (AGENTS.md / CLAUDE.md / GEMINI.md)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync context
+
+# 9. Gom toàn bộ requirement thành 1 file bundle để gửi cho BA/PM hoặc upload cloud
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle
 ```
 
 ---
@@ -162,18 +171,21 @@ when running without a local install.
 | `classify` | — | Validate semantic `--module` and `--type` against registered modules and local rules | `arr classify --request "Add birth-date column" --module students --type ui --json` |
 | `save` | — | Validate classification, check duplicates, and atomically append Markdown requirement | `arr save --module students --title "Add birth-date column" --type ui --criteria "Column visible" --json` |
 | `search` | — | Diacritic- and case-insensitive search across saved project requirement files | `arr search --query "birth-date" --limit 20 --json` |
+| `sync status` | — | Inspect Git sharing state, uncommitted files, and duplicate requirement IDs | `arr sync status --json` |
+| `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
+| `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
 
 ### Command Options
 
-- **`arr register [path] [--path PATH] [--id ID] [--name NAME] [--json]`**
-  Registers `path` (default `.`) in `projects.json` and creates `.requirement-router/modules.json` if absent.
+- **`arr register [path] [--path PATH] [--id ID] [--name NAME] [--no-scan] [--json]`**
+  Registers `path` (default `.`) in `projects.json`, creates `.requirement-router/modules.json` if absent, and automatically scans codebase and registers discovered modules.
 - **`arr list-projects [--json]`**
   Lists all registered projects (`id`, `name`, `root`, `enabled`, `exists`) and registry path.
 - **`arr list-modules [--project PROJECT_ID] [--json]`**
   Lists configured modules for the current workspace project or `--project`.
 - **`arr scan [--project PROJECT_ID] [--max-depth N] [--max-entries N] [--json]`**
   Scans workspace structure (manifests, candidate folders, routes, models, docs) respecting `.gitignore` and skipping secrets.
-- **`arr add-modules (--modules-file PATH | --modules-file -) [--project PROJECT_ID] [--dry-run] [--json]`**
+- **`arr add-modules [PATH] [--modules-file PATH] [--project PROJECT_ID] [--dry-run] [--json]`**
   Validates and appends new modules to `.requirement-router/modules.json`. Rejects alias collisions and skips existing IDs without modifying registered modules.
 - **`arr classify --request TEXT [--project PROJECT_ID] [--module MODULE] [--type TYPE] [--json]`**
   Validates `--module` against the project's module registry and keyword evidence (`--text` is an alias for `--request`). Returns `status: "classified"` or `status: "needs_clarification"`.
@@ -181,6 +193,12 @@ when running without a local install.
   Repeatable `--criteria` and `--related` flags are recommended across PowerShell, CMD, and POSIX shells (JSON arrays and semicolon-separated strings are also supported; `--criteria` preserves natural commas, while `--related` also accepts comma-separated IDs). Returns `status: "saved"`, `"duplicate"`, `"possible_duplicate"`, or `"needs_clarification"`.
 - **`arr search --query QUERY [--project PROJECT_ID] [--limit LIMIT] [--json]`**
   Searches all configured module Markdown files (clamped `--limit` `1..100`, default `20`).
+- **`arr sync status [--project PROJECT_ID] [--json]`**
+  Reports Git tracking status of requirements files, duplicate sequence IDs between branches, and agent context block freshness.
+- **`arr sync context [--project PROJECT_ID] [--targets TARGETS] [--inline] [--dry-run] [--json]`**
+  Updates the deterministic managed block `<!-- arr:begin v1 --> ... <!-- arr:end -->` in `AGENTS.md` (and imports for `CLAUDE.md`, `GEMINI.md`).
+- **`arr export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [--json]`**
+  Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
 
 For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
 `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `ROUTER_ERROR`), see

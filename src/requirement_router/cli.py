@@ -152,6 +152,27 @@ def build_parser() -> argparse.ArgumentParser:
     add_mod_p.add_argument("--dry-run", action="store_true", help="Validate and report, write nothing")
     _add_json_flag(add_mod_p)
 
+    sync_p = sub.add_parser("sync", help="Synchronize requirements Git status and agent context")
+    sync_sub = sync_p.add_subparsers(dest="sync_command", required=True, parser_class=JsonArgumentParser)
+
+    sync_status_p = sync_sub.add_parser("status", help="Inspect Git status and duplicate requirement IDs")
+    sync_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(sync_status_p)
+
+    sync_ctx_p = sync_sub.add_parser("context", help="Inject or update managed context block in AGENTS.md")
+    sync_ctx_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    sync_ctx_p.add_argument("--targets", default="AGENTS.md", help="Comma-separated target context files (default: AGENTS.md)")
+    sync_ctx_p.add_argument("--inline", action="store_true", help="Inline full index into secondary targets instead of @AGENTS.md")
+    sync_ctx_p.add_argument("--dry-run", action="store_true", help="Validate and report without writing to disk")
+    _add_json_flag(sync_ctx_p)
+
+    export_p = sub.add_parser("export", help="Export requirements to consolidated markdown bundle")
+    export_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    export_p.add_argument("--bundle", action="store_true", default=True, help="Export as single bundled markdown file (default: true)")
+    export_p.add_argument("--output", default=None, help="Output markdown bundle path")
+    export_p.add_argument("--dry-run", action="store_true", help="Preview export without writing to disk")
+    _add_json_flag(export_p)
+
     return parser
 
 
@@ -288,6 +309,42 @@ def _handle_add_modules(args: argparse.Namespace) -> dict[str, Any]:
     return core.add_modules(project["id"], modules, dry_run=args.dry_run)
 
 
+def _handle_sync_status(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return core.get_sync_status(project["id"])
+
+
+def _handle_sync_context(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    raw_targets = getattr(args, "targets", "AGENTS.md")
+    targets = parse_list_arg(raw_targets, allow_comma=True)
+    return core.sync_context(
+        project["id"],
+        targets=targets,
+        inline=getattr(args, "inline", False),
+        dry_run=getattr(args, "dry_run", False),
+    )
+
+
+def _handle_sync(args: argparse.Namespace) -> dict[str, Any]:
+    cmd = getattr(args, "sync_command", None)
+    if cmd == "status":
+        return _handle_sync_status(args)
+    if cmd == "context":
+        return _handle_sync_context(args)
+    raise core.RouterError(f"Unknown sync subcommand: {cmd}")
+
+
+def _handle_export(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return core.export_requirements(
+        project["id"],
+        bundle=getattr(args, "bundle", True),
+        output_path=getattr(args, "output", None),
+        dry_run=getattr(args, "dry_run", False),
+    )
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -299,6 +356,8 @@ _HANDLERS = {
     "search": _handle_search,
     "scan": _handle_scan,
     "add-modules": _handle_add_modules,
+    "sync": _handle_sync,
+    "export": _handle_export,
 }
 
 

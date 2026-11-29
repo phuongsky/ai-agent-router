@@ -543,3 +543,132 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules --mo
 
 `success` is `true` even when some modules are skipped or rejected, as long as the input was valid and the file was handled correctly. It is `false` only for whole-request errors.
 
+---
+
+### 9. `arr sync status`
+
+Read-only inspection of the project's Git sharing state, uncommitted changes, duplicate requirement IDs across branches, and context block freshness.
+
+**Syntax:**
+
+```bash
+arr sync status [--project PROJECT_ID] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync status --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "project_id": "demo-crm",
+  "git_available": true,
+  "files": [
+    {"path": ".requirement-router/modules.json", "exists": true, "git_state": "committed"},
+    {"path": ".requirement-router/requirements/students/student-requirement.md", "exists": true, "git_state": "modified"}
+  ],
+  "has_uncommitted": true,
+  "has_ignored": false,
+  "duplicate_ids": [],
+  "context_block": {
+    "exists": true,
+    "stale": false,
+    "target": "AGENTS.md"
+  }
+}
+```
+
+---
+
+### 10. `arr sync context`
+
+Inject or refresh the managed requirements index block into `AGENTS.md` (and optional secondary targets `CLAUDE.md`, `GEMINI.md`).
+
+**Syntax:**
+
+```bash
+arr sync context [--project PROJECT_ID] [--targets TARGETS] [--inline] [--dry-run] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
+| `--targets TARGETS` | No | `AGENTS.md` | Comma-separated target context files (e.g. `AGENTS.md,CLAUDE.md,GEMINI.md`). |
+| `--inline` | No | `false` | Inline full index into secondary targets instead of `@AGENTS.md` import. |
+| `--dry-run` | No | `false` | Validate and report without writing to disk. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync context --targets AGENTS.md,CLAUDE.md --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "project_id": "demo-crm",
+  "dry_run": false,
+  "targets_updated": ["AGENTS.md"],
+  "targets_created": [],
+  "block_bytes": 482,
+  "size_warning": null
+}
+```
+
+---
+
+### 11. `arr export`
+
+Consolidate all module requirements into a single bundled Markdown file for non-Git stakeholders, Google Drive, or cloud AI services.
+
+**Syntax:**
+
+```bash
+arr export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
+| `--bundle` | No | `true` | Export as a single consolidated Markdown file. |
+| `--output PATH` | No | `.requirement-router/export/requirements-bundle.md` | Target output path. |
+| `--dry-run` | No | `false` | Report preview count without writing to disk. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "project_id": "demo-crm",
+  "dry_run": false,
+  "output_file": ".requirement-router/export/requirements-bundle.md",
+  "modules_exported": 5,
+  "requirements_count": 12,
+  "total_bytes": 15420
+}
+```
+
+

@@ -546,6 +546,41 @@ class CliTestCase(unittest.TestCase):
         self.assertTrue(payload["success"])
         self.assertEqual(payload["data"]["added"], ["bookings"])
 
+    def test_sync_and_export_cli(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+
+        # 1. sync status
+        rc, payload, _ = self.run_cli(["sync", "status", "--project", "demo-crm"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertEqual(payload["data"]["project_id"], "demo-crm")
+        self.assertIn("files", payload["data"])
+        self.assertIn("duplicate_ids", payload["data"])
+
+        # 2. sync context dry-run and actual
+        rc, payload, _ = self.run_cli(["sync", "context", "--project", "demo-crm", "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertTrue(payload["data"]["dry_run"])
+
+        rc, payload, _ = self.run_cli(["sync", "context", "--project", "demo-crm"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertFalse(payload["data"]["dry_run"])
+        self.assertTrue((self.project_dir / "AGENTS.md").is_file())
+
+        # 3. export dry-run and actual
+        rc, payload, _ = self.run_cli(["export", "--project", "demo-crm", "--dry-run"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertTrue(payload["data"]["dry_run"])
+
+        rc, payload, _ = self.run_cli(["export", "--project", "demo-crm"])
+        self.assertEqual(rc, 0)
+        self.assertTrue(payload["success"])
+        self.assertFalse(payload["data"]["dry_run"])
+        self.assertTrue((self.project_dir / ".requirement-router" / "export" / "requirements-bundle.md").is_file())
+
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()
         existing_pp = env.get("PYTHONPATH", "")
