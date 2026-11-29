@@ -2,6 +2,34 @@
 
 **IDE-agnostic · Multi-project · Agent-Skill-native · Git-first · Local-first**
 
+---
+
+### ⚡ Dùng Nhanh (Quick Start Commands)
+
+Chạy trực tiếp qua `uvx` trên bất kỳ dự án nào (không cần clone repo hay cài đặt môi trường):
+
+```bash
+# 1. Đăng ký dự án hiện tại (tạo file cấu hình module nếu chưa có)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr register .
+
+# 2. Xem danh sách các module có trong dự án
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules
+
+# 3. Tìm kiếm các requirement đã lưu
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr search --query "học viên"
+
+# 4. Tự lưu một requirement bằng tay
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr save --module students --title "Thêm ngày sinh" --criteria "Hiển thị ngày sinh dd/mm/yyyy" --criteria "Cho phép lọc theo năm sinh"
+
+# 5. Quét cấu trúc codebase dự án để phát hiện module
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr scan
+
+# 6. Đăng ký thêm module vào cấu hình từ file JSON (thêm --dry-run nếu muốn xem trước)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr add-modules --modules-file new_modules.json
+```
+
+---
+
 AI Requirement Router captures natural-language software requirements, classifies them
 into registered business modules, checks duplicates, and appends structured Markdown
 requirements. It works out of the box with any Agent Skills-compatible coding assistant
