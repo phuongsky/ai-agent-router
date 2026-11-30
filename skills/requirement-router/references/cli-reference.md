@@ -355,6 +355,7 @@ Supported formats (evaluated after repeatable flags as JSON array, then `;`-sepa
   "module": "students",
   "requirement_id": "REQ-STU-0001",
   "file": "E:\\Web\\demo-crm\\requirements\\students\\student-requirement.md",
+  "analysis_plan_file": "E:\\Web\\demo-crm\\requirements\\students\\student-requirement-analysis-plan.md",
   "fingerprint": "a1b2c3d4e5f60718293a",
   "classification_confidence": 0.74
 }
@@ -670,5 +671,80 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle 
   "total_bytes": 15420
 }
 ```
+
+---
+
+### 12. `arr plan`
+
+Generate or update the companion `<module>-requirement-analysis-plan.md` for a specific module or all modules in the project. This file breaks requirements down into domain scope, architectural impact, technical phases, and an interactive verification checklist.
+
+> **Note:** `arr save` automatically generates and updates this companion file upon saving requirements. Use `arr plan` when you want to explicitly generate, resynchronize, or refresh plans across one or all modules.
+
+**Syntax:**
+
+```bash
+arr plan (--module MODULE | --all) [--project PROJECT_ID] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--module MODULE`, `-m` | Conditional | None | Target module ID to generate/update analysis plan for. |
+| `--all` | Conditional | `false` | Generate/update analysis plans for all registered modules in the project. |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example (single module):**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --module students --json
+```
+
+**Response `data` (single module):**
+
+```json
+{
+  "status": "updated",
+  "project_id": "demo-crm",
+  "module": "students",
+  "file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\students\\student-requirement-analysis-plan.md",
+  "relative_file": ".requirement-router/requirements/students/student-requirement-analysis-plan.md",
+  "requirements_count": 3
+}
+```
+
+**Example (all modules):**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all --json
+```
+
+**Response `data` (`--all`):**
+
+```json
+{
+  "project_id": "demo-crm",
+  "plans": [
+    {
+      "status": "updated",
+      "project_id": "demo-crm",
+      "module": "students",
+      "file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\students\\student-requirement-analysis-plan.md",
+      "relative_file": ".requirement-router/requirements/students/student-requirement-analysis-plan.md",
+      "requirements_count": 3
+    },
+    {
+      "status": "created",
+      "project_id": "demo-crm",
+      "module": "teachers",
+      "file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\teachers\\teacher-requirement-analysis-plan.md",
+      "relative_file": ".requirement-router/requirements/teachers/teacher-requirement-analysis-plan.md",
+      "requirements_count": 1
+    }
+  ]
+}
+```
+
 
 

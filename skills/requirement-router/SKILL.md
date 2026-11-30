@@ -186,6 +186,7 @@ Report clearly to the user:
 - **Primary module** (and any related modules)
 - **Title**
 - **Destination file path** (`data.file`)
+- **Analysis & Plan file path** (`data.analysis_plan_file` — companion `<module>-requirement-analysis-plan.md` automatically maintained alongside requirement markdown, also refreshable via `arr plan --module <module>` or `arr plan --all`)
 - **Status & brief summary** (saved, duplicate/possible duplicate, or actual `error.code` and `error.message` on failure)
 - **Share hint** (only when saved): name the changed file and suggest the user commit it so teammates and other agents see it (see section 4.1). Do not run the commit yourself.
 

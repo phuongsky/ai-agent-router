@@ -173,6 +173,12 @@ def build_parser() -> argparse.ArgumentParser:
     export_p.add_argument("--dry-run", action="store_true", help="Preview export without writing to disk")
     _add_json_flag(export_p)
 
+    plan_p = sub.add_parser("plan", help="Generate or update module requirement analysis & implementation plan")
+    plan_p.add_argument("--module", "-m", default=None, help="Target module ID")
+    plan_p.add_argument("--all", action="store_true", help="Generate or update plans for all registered modules")
+    plan_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(plan_p)
+
     return parser
 
 
@@ -345,6 +351,15 @@ def _handle_export(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _handle_plan(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    if getattr(args, "all", False):
+        return core.generate_all_analysis_plans(project["id"])
+    if getattr(args, "module", None):
+        return core.generate_or_update_analysis_plan(project["id"], args.module)
+    raise core.RouterError("Must specify either --module <module_id> or --all.")
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -358,6 +373,7 @@ _HANDLERS = {
     "add-modules": _handle_add_modules,
     "sync": _handle_sync,
     "export": _handle_export,
+    "plan": _handle_plan,
 }
 
 

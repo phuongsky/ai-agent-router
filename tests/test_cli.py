@@ -581,6 +581,36 @@ class CliTestCase(unittest.TestCase):
         self.assertFalse(payload["data"]["dry_run"])
         self.assertTrue((self.project_dir / ".requirement-router" / "export" / "requirements-bundle.md").is_file())
 
+    def test_plan_cli(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        self.run_cli(
+            [
+                "save",
+                "--module",
+                "students",
+                "--title",
+                "Add birth date column",
+                "--request",
+                "Student roster: add date of birth column",
+                "--criteria",
+                "Display birth date",
+            ],
+            cwd=self.project_dir,
+        )
+
+        # arr plan --module students
+        rc1, payload1, _ = self.run_cli(["plan", "--module", "students"], cwd=self.project_dir)
+        self.assertEqual(rc1, 0)
+        self.assertTrue(payload1["success"])
+        self.assertEqual(payload1["data"]["module"], "students")
+        self.assertTrue(Path(payload1["data"]["file"]).is_file())
+
+        # arr plan --all
+        rc2, payload2, _ = self.run_cli(["plan", "--all"], cwd=self.project_dir)
+        self.assertEqual(rc2, 0)
+        self.assertTrue(payload2["success"])
+        self.assertGreaterEqual(len(payload2["data"]["plans"]), 1)
+
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()
         existing_pp = env.get("PYTHONPATH", "")

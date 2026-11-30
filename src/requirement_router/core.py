@@ -413,8 +413,11 @@ def save_requirement(project_id: str, request_text: str, ai_module: str, title: 
     temp = target.with_name(target.name + ".arr-tmp")
     temp.write_text(current.rstrip() + block, encoding="utf-8", newline="\n")
     os.replace(temp, target)
+    plan_info = generate_or_update_analysis_plan(project_id, module["id"])
     return {"status": "saved", "project_id": project_id, "module": module["id"],
-            "requirement_id": req_id, "file": str(target), "fingerprint": fp,
+            "requirement_id": req_id, "file": str(target),
+            "analysis_plan_file": plan_info["file"],
+            "fingerprint": fp,
             "classification_confidence": classification["confidence"]}
 
 
@@ -1202,4 +1205,214 @@ def export_requirements(
         "modules_exported": len(modules_data),
         "requirements_count": total_req_count,
         "total_bytes": len(bundle_text.encode("utf-8")),
+    }
+
+
+def get_analysis_plan_path(requirement_file_path: str | Path) -> str:
+    path_str = str(requirement_file_path).replace("\\", "/")
+    if path_str.endswith("-analysis-plan.md"):
+        return path_str
+    if path_str.endswith(".md"):
+        return path_str[:-3] + "-analysis-plan.md"
+    return f"{path_str}-analysis-plan.md"
+
+
+def parse_requirements_from_markdown(content: str) -> list[dict[str, Any]]:
+    reqs: list[dict[str, Any]] = []
+    blocks = re.split(r"(?m)^(?=##\s+REQ-[A-Z0-9]+-\d+:)", content)
+    for b in blocks:
+        m = re.match(r"##\s+(REQ-[A-Z0-9]+-\d+):\s*(.*?)\n", b)
+        if not m:
+            continue
+        req_id = m.group(1).strip()
+        title = m.group(2).strip()
+        type_m = re.search(r"-\s+\*\*Type:\*\*\s*(.*?)\n", b)
+        status_m = re.search(r"-\s+\*\*Status:\*\*\s*(.*?)\n", b)
+        related_m = re.search(r"-\s+\*\*Related modules:\*\*\s*(.*?)\n", b)
+
+        crit_part = re.search(r"### Acceptance Criteria\n(.*?)(?=\n###|\Z)", b, re.DOTALL)
+        criteria: list[str] = []
+        if crit_part:
+            for line in crit_part.group(1).splitlines():
+                cl = line.strip()
+                if cl.startswith("- [ ] ") or cl.startswith("- [x] "):
+                    criteria.append(cl[6:].strip())
+
+        reqs.append({
+            "id": req_id,
+            "title": title,
+            "type": type_m.group(1).strip() if type_m else "feature",
+            "status": status_m.group(1).strip() if status_m else "Pending",
+            "related": related_m.group(1).strip() if related_m else "None",
+            "criteria": criteria,
+        })
+    return reqs
+
+
+def generate_or_update_analysis_plan(project_id: str, module_id: str) -> dict[str, Any]:
+    """Generate or update the requirement-analysis-plan.md file corresponding to a module's requirement file."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    modules_data = get_modules(project)
+    module = next((m for m in modules_data if m["id"].casefold() == module_id.casefold()), None)
+    if not module:
+        raise RouterError(f"Module '{module_id}' not found in project '{project_id}'.")
+
+    req_file_rel = module.get("file", "")
+    if not req_file_rel:
+        raise RouterError(f"Module '{module_id}' does not have a designated file path.")
+
+    req_full_path = safe_path(root, req_file_rel)
+    plan_file_rel = get_analysis_plan_path(req_file_rel)
+    plan_full_path = safe_path(root, plan_file_rel)
+    plan_full_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Parse requirements from requirement markdown
+    req_content = req_full_path.read_text(encoding="utf-8") if req_full_path.is_file() else ""
+    requirements = parse_requirements_from_markdown(req_content)
+
+    existed = plan_full_path.is_file()
+    existing_content = plan_full_path.read_text(encoding="utf-8") if existed else ""
+
+    # Preserve any user custom notes (e.g. ### Custom Notes or ## 5.)
+    custom_notes_match = re.search(
+        r"(?m)^((?:##\s+[5-9]\.|###?\s+(?:Custom|Additional|Implementation|Notes)).*)$",
+        existing_content,
+        re.DOTALL,
+    )
+    custom_notes = custom_notes_match.group(1).strip() if custom_notes_match else ""
+
+    # Preserve existing checklist checked states
+    checked_items: set[str] = set()
+    if existed:
+        for match in re.finditer(r"(?m)^-\s+\[x\]\s+(\[REQ-[A-Z0-9]+-\d+\].*)$", existing_content):
+            checked_items.add(match.group(1).strip())
+
+    # Preserve custom table statuses
+    table_status_map: dict[str, str] = {}
+    if existed:
+        for match in re.finditer(r"(?m)^\|\s*(REQ-[A-Z0-9]+-\d+)\s*\|[^|]*\|[^|]*\|\s*([^|]+?)\s*\|", existing_content):
+            table_status_map[match.group(1).strip()] = match.group(2).strip()
+
+    mod_name = module.get("name", module["id"])
+    req_file_basename = Path(req_file_rel).name
+
+    # Build the Markdown lines
+    lines: list[str] = [
+        f"# {mod_name} — Requirement Analysis & Implementation Plan",
+        "",
+        f"- **Project:** {project_id}",
+        f"- **Module:** {module['id']}",
+        f"- **Requirement File:** [{req_file_basename}]({req_file_basename})",
+        f"- **Last Updated:** {now_local()}",
+        f"- **Total Requirements:** {len(requirements)}",
+        "",
+        "---",
+        "",
+        "## 1. Executive Analysis & Domain Scope",
+        f"- **Domain:** {mod_name}",
+        "- **Target Actors:** Users, System Administrators",
+        f"- **Core Workflows:** Managing {mod_name.lower()} lifecycle, validations, and operations.",
+        "",
+        "---",
+        "",
+        "## 2. Requirement Breakdown",
+        "",
+        "| ID | Title | Type | Status | Related |",
+        "|---|---|---|---|---|",
+    ]
+
+    if requirements:
+        for r in requirements:
+            r_id = r["id"]
+            title = r["title"]
+            rtype = r["type"]
+            status = table_status_map.get(r_id, r["status"] or "Pending")
+            related = r["related"]
+            lines.append(f"| {r_id} | {title} | {rtype} | {status} | {related} |")
+    else:
+        lines.append("| — | *No requirements recorded yet* | — | — | — |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 3. Architecture & Technical Impact",
+        f"- **Data Models / Schema:** Schema definitions and migrations for `{module['id']}`.",
+        "- **Services / Logic:** Business domain rules, validations, and service operations.",
+        "- **API / Controllers:** REST / RPC endpoints, request validations, and response envelopes.",
+        "- **UI / Frontend:** Component views, interactive controls, and error states.",
+        "- **Security / Permissions:** Access controls, role-based authorization, and audit logs.",
+        "",
+        "---",
+        "",
+        "## 4. Implementation Phases & Checklist",
+        "",
+        "### Phase 1: Specifications & Database",
+        f"<!-- Schema definitions and migrations for {mod_name} -->",
+        "",
+        "### Phase 2: Core Domain Logic & Services",
+        f"<!-- Business validations and domain services for {mod_name} -->",
+        "",
+        "### Phase 3: UI & API Integration",
+        f"<!-- Endpoints, forms, and client views for {mod_name} -->",
+        "",
+        "### Phase 4: Acceptance Verification & Testing",
+    ])
+
+    if requirements:
+        for r in requirements:
+            lines.append("")
+            lines.append(f"#### {r['id']}: {r['title']}")
+            if r["criteria"]:
+                for crit in r["criteria"]:
+                    item_key = f"[{r['id']}] {crit}"
+                    box = "[x]" if item_key in checked_items else "[ ]"
+                    lines.append(f"- {box} {item_key}")
+            else:
+                item_key = f"[{r['id']}] Verify requirement criteria"
+                box = "[x]" if item_key in checked_items else "[ ]"
+                lines.append(f"- {box} {item_key}")
+    else:
+        lines.append("- [ ] Verify initial module requirements when defined.")
+
+    if custom_notes:
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+        lines.append(custom_notes)
+
+    lines.append("")
+    plan_text = "\n".join(lines)
+
+    temp_path = plan_full_path.with_name(plan_full_path.name + ".arr-tmp")
+    temp_path.write_text(plan_text, encoding="utf-8", newline="\n")
+    os.replace(temp_path, plan_full_path)
+
+    try:
+        rel_plan = plan_full_path.relative_to(root).as_posix()
+    except ValueError:
+        rel_plan = plan_file_rel
+
+    return {
+        "status": "updated" if existed else "created",
+        "project_id": project_id,
+        "module": module["id"],
+        "file": str(plan_full_path),
+        "relative_file": rel_plan,
+        "requirements_count": len(requirements),
+    }
+
+
+def generate_all_analysis_plans(project_id: str) -> dict[str, Any]:
+    """Generate or update analysis plans for all registered modules in a project."""
+    project = get_project(project_id)
+    modules_data = get_modules(project)
+    plans: list[dict[str, Any]] = []
+    for mod in modules_data:
+        res = generate_or_update_analysis_plan(project_id, mod["id"])
+        plans.append(res)
+    return {
+        "project_id": project_id,
+        "plans": plans,
     }

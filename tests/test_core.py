@@ -378,6 +378,59 @@ class CoreTestCase(unittest.TestCase):
         self.assertIn("Table of Contents", bundle_text)
         self.assertIn("REQ-STU-0001: First Requirement", bundle_text)
 
+    def test_analysis_plan_generation_and_sync(self) -> None:
+        save_res = core.save_requirement(
+            project_id="demo-crm",
+            request_text="Student roster: add date of birth column",
+            ai_module="students",
+            title="Add date of birth column",
+            description="Display date of birth in student table.",
+            ai_type="ui",
+            acceptance_criteria=["Display date of birth", "Format dd/MM/yyyy"],
+        )
+        self.assertEqual(save_res["status"], "saved")
+        self.assertIn("analysis_plan_file", save_res)
+        plan_path = Path(save_res["analysis_plan_file"])
+        self.assertTrue(plan_path.is_file())
+        self.assertTrue(plan_path.name.endswith("-analysis-plan.md"))
+
+        content = plan_path.read_text(encoding="utf-8")
+        self.assertIn("# Students — Requirement Analysis & Implementation Plan", content)
+        self.assertIn("REQ-STU-0001", content)
+        self.assertIn("Add date of birth column", content)
+        self.assertIn("- [ ] [REQ-STU-0001] Display date of birth", content)
+
+        # Mark an item as checked and add custom user notes
+        modified = content.replace("- [ ] [REQ-STU-0001] Display date of birth", "- [x] [REQ-STU-0001] Display date of birth")
+        modified += "\n\n### Custom Notes\n- Keep existing pagination untouched.\n"
+        plan_path.write_text(modified, encoding="utf-8")
+
+        # Save a second requirement
+        save_res_2 = core.save_requirement(
+            project_id="demo-crm",
+            request_text="Student roster: filter by birth year",
+            ai_module="students",
+            title="Filter by birth year",
+            description="Allow filtering students by birth year dropdown.",
+            ai_type="feature",
+            acceptance_criteria=["Filter dropdown on top bar"],
+        )
+        self.assertEqual(save_res_2["status"], "saved")
+
+        updated_content = plan_path.read_text(encoding="utf-8")
+        # Check both requirements are present
+        self.assertIn("REQ-STU-0001", updated_content)
+        self.assertIn("REQ-STU-0002", updated_content)
+        self.assertIn("- [ ] [REQ-STU-0002] Filter dropdown on top bar", updated_content)
+        # Check user modifications were preserved
+        self.assertIn("- [x] [REQ-STU-0001] Display date of birth", updated_content)
+        self.assertIn("Keep existing pagination untouched.", updated_content)
+
+        # Test plan generator function directly for all modules
+        all_res = core.generate_all_analysis_plans("demo-crm")
+        self.assertEqual(all_res["project_id"], "demo-crm")
+        self.assertGreaterEqual(len(all_res["plans"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

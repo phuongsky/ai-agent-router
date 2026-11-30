@@ -35,6 +35,11 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync context
 
 # 9. Export all requirements into a consolidated bundle for stakeholders or cloud upload
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle
+
+# 10. Generate or refresh module requirement analysis & implementation plans
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --module students
+# Or refresh plans for all modules across the project:
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all
 ```
 
 ---

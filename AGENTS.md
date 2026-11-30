@@ -10,7 +10,7 @@ Required sequence:
 3. Semantically select one primary module and optional related modules from registered module IDs.
 4. Validate classification (`arr classify --request "..." --module ... --type ... --json`, or `arr_classify`); if `status` is `needs_clarification`, ask the user instead of saving.
 5. Save only after successful classification (`arr save ... --json`, or `arr_save`) and confirm `data.status == "saved"`.
-6. Report the generated requirement ID, project, module(s), and destination file path.
+6. Report the generated requirement ID, project, module(s), destination file path, and analysis plan path.
 7. Do not implement unless the user explicitly asks.
 
 Safety boundaries:
