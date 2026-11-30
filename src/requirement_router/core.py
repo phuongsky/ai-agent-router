@@ -415,11 +415,22 @@ def save_requirement(project_id: str, request_text: str, ai_module: str, title: 
     temp.write_text(current.rstrip() + block, encoding="utf-8", newline="\n")
     os.replace(temp, target)
     plan_info = generate_or_update_analysis_plan(project_id, module["id"])
-    return {"status": "saved", "project_id": project_id, "module": module["id"],
-            "requirement_id": req_id, "file": str(target),
-            "analysis_plan_file": plan_info["file"],
-            "fingerprint": fp,
-            "classification_confidence": classification["confidence"]}
+    meta_info = ensure_requirements_meta_files(project_id)
+    res = {
+        "status": "saved",
+        "project_id": project_id,
+        "module": module["id"],
+        "requirement_id": req_id,
+        "file": str(target),
+        "analysis_plan_file": plan_info["file"],
+        "fingerprint": fp,
+        "classification_confidence": classification["confidence"],
+    }
+    if meta_info.get("index_file"):
+        res["index_file"] = meta_info["index_file"]
+    if meta_info.get("routing_file"):
+        res["routing_rules_file"] = meta_info["routing_file"]
+    return res
 
 
 def search_requirements(project_id: str, query: str, limit: int = 20) -> dict[str, Any]:
@@ -1118,6 +1129,9 @@ def sync_context(
     block_bytes = len(full_block.encode("utf-8"))
     size_warning = "Block size exceeds 2 KiB recommendation." if block_bytes > 2048 else None
 
+    if not dry_run:
+        ensure_requirements_meta_files(project_id)
+
     return {
         "project_id": project_id,
         "dry_run": dry_run,
@@ -1230,6 +1244,7 @@ def parse_requirements_from_markdown(content: str) -> list[dict[str, Any]]:
         type_m = re.search(r"-\s+\*\*Type:\*\*\s*(.*?)\n", b)
         status_m = re.search(r"-\s+\*\*Status:\*\*\s*(.*?)\n", b)
         related_m = re.search(r"-\s+\*\*Related modules:\*\*\s*(.*?)\n", b)
+        created_m = re.search(r"-\s+\*\*Created:\*\*\s*(.*?)\n", b)
 
         crit_part = re.search(r"### Acceptance Criteria\n(.*?)(?=\n###|\Z)", b, re.DOTALL)
         criteria: list[str] = []
@@ -1245,6 +1260,7 @@ def parse_requirements_from_markdown(content: str) -> list[dict[str, Any]]:
             "type": type_m.group(1).strip() if type_m else "feature",
             "status": status_m.group(1).strip() if status_m else "Pending",
             "related": related_m.group(1).strip() if related_m else "None",
+            "created": created_m.group(1).strip() if created_m else "",
             "criteria": criteria,
         })
     return reqs
@@ -1416,6 +1432,9 @@ def generate_or_update_analysis_plan(project_id: str, module_id: str) -> dict[st
     except ValueError:
         rel_req = req_file_rel
 
+    # Ensure index & routing-rules if requirements directory exists
+    ensure_requirements_meta_files(project_id)
+
     return {
         "status": "updated" if existed else "created",
         "project_id": project_id,
@@ -1437,9 +1456,342 @@ def generate_all_analysis_plans(project_id: str) -> dict[str, Any]:
     for mod in modules_data:
         res = generate_or_update_analysis_plan(project_id, mod["id"])
         plans.append(res)
+    ensure_requirements_meta_files(project_id)
     return {
         "project_id": project_id,
         "plans": plans,
+    }
+
+
+# ==============================================================================
+# Requirements Master Index & Routing Rules (Autonomous Chat Capture)
+# ==============================================================================
+
+def generate_requirements_index(project_id: str) -> dict[str, Any]:
+    """Generate or update the Master Index (_index.md) inside .requirement-router/requirements."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    req_dir = root / CONFIG_NAME / "requirements"
+    if not req_dir.is_dir():
+        raise RouterError(f"Requirements directory does not exist for project '{project_id}'.")
+
+    modules_data = get_modules(project)
+
+    all_reqs: list[dict[str, Any]] = []
+    module_stats: list[dict[str, Any]] = []
+
+    total_pending = 0
+    total_in_progress = 0
+    total_completed = 0
+
+    for mod in modules_data:
+        mid = mod["id"]
+        mname = mod.get("name", mid)
+        mfile_rel = mod.get("file", f"{CONFIG_NAME}/requirements/{mid}/{mid}-requirement.md")
+        mfile_full = safe_path(root, mfile_rel)
+        prefix = re.sub(r"[^A-Z0-9]", "", mid.upper())[:3] or "GEN"
+
+        reqs: list[dict[str, Any]] = []
+        if mfile_full.is_file():
+            content = mfile_full.read_text(encoding="utf-8")
+            reqs = parse_requirements_from_markdown(content)
+
+        m_pending = sum(1 for r in reqs if r.get("status", "").casefold() == "pending")
+        m_in_prog = sum(1 for r in reqs if r.get("status", "").casefold() in ("in progress", "in_progress", "inprogress"))
+        m_completed = sum(1 for r in reqs if r.get("status", "").casefold() in ("completed", "done"))
+        m_other = len(reqs) - (m_pending + m_in_prog + m_completed)
+        if m_other > 0:
+            m_pending += m_other
+
+        total_pending += m_pending
+        total_in_progress += m_in_prog
+        total_completed += m_completed
+
+        try:
+            rel_to_req = mfile_full.relative_to(req_dir).as_posix()
+        except ValueError:
+            rel_to_req = mfile_rel
+
+        for r in reqs:
+            r_copy = dict(r)
+            r_copy["module_id"] = mid
+            r_copy["module_rel_path"] = rel_to_req
+            all_reqs.append(r_copy)
+
+        status_icon = "🟢 Hoạt động" if len(reqs) > 0 else "⚪ Chưa có yêu cầu"
+        module_stats.append({
+            "id": mid,
+            "name": mname,
+            "prefix": prefix,
+            "file": rel_to_req,
+            "pending": m_pending,
+            "in_progress": m_in_prog,
+            "completed": m_completed,
+            "total": len(reqs),
+            "status": status_icon,
+        })
+
+    total_reqs = len(all_reqs)
+    today = now_local()
+
+    def _req_sort_key(r: dict[str, Any]) -> str:
+        id_str = r.get("id", "")
+        num_m = re.search(r"(\d+)$", id_str)
+        num_part = int(num_m.group(1)) if num_m else 0
+        return f"{r.get('created', '')}_{num_part:06d}"
+
+    sorted_reqs = sorted(all_reqs, key=_req_sort_key, reverse=True)
+    recent_reqs = sorted_reqs[:25]
+
+    lines: list[str] = [
+        "# AI Requirement Router — Bảng Chỉ Mục Tổng Hợp (Master Index)",
+        "",
+        f"> **Tài liệu chỉ mục:** `{CONFIG_NAME}/requirements/_index.md`  ",
+        f"> **Dự án:** `{project_id}`  ",
+        f"> **Cập nhật lần cuối:** {today}  ",
+        "> **Tự động đồng bộ bởi:** AI Requirement Router (`arr`)  ",
+        "",
+        "---",
+        "",
+        "## 1. Thống Kê Tổng Quan Hệ Thống",
+        "",
+        "| Chỉ Số | Số Lượng | Ghi Chú |",
+        "|---|:---:|---|",
+        f"| **Tổng số Module nghiệp vụ** | **{len(modules_data)}** | {', '.join(m['id'] for m in modules_data)} |",
+        f"| **Tổng số Yêu cầu (Requirements)** | **{total_reqs}** | Toàn bộ các module |",
+        f"| **Chờ xử lý (Pending)** | **{total_pending}** | Yêu cầu mới ghi nhận |",
+        f"| **Đang thực hiện (In Progress)** | **{total_in_progress}** | Đang trong phiên làm việc |",
+        f"| **Đã hoàn thành (Completed)** | **{total_completed}** | Đã triển khai và test xong |",
+        "",
+        "---",
+        "",
+        "## 2. Bảng Theo Dõi Chi Tiết Từng Module",
+        "",
+        "| Module | Tiền tố | Đường dẫn file lưu trữ | Pending | In Progress | Completed | Tổng REQ | Trạng thái Module |",
+        "|---|:---:|---|:---:|:---:|:---:|:---:|:---:|",
+    ]
+
+    for ms in module_stats:
+        lines.append(
+            f"| **{ms['id']}** | `{ms['prefix']}` | [`{ms['file']}`]({ms['file']}) | "
+            f"{ms['pending']} | {ms['in_progress']} | {ms['completed']} | {ms['total']} | {ms['status']} |"
+        )
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 3. Lịch Sử Yêu Cầu Gần Nhất (Recent Requirements)",
+        "",
+        "| Mã REQ | Tiêu đề | Module | Ngày ghi nhận | Trạng thái | Chi tiết |",
+        "|---|---|:---:|:---:|:---:|---|",
+    ])
+
+    if recent_reqs:
+        for r in recent_reqs:
+            st = r.get("status", "Pending")
+            st_lower = st.casefold()
+            if st_lower in ("completed", "done"):
+                badge = "✅ `Completed`"
+            elif st_lower in ("in progress", "in_progress", "inprogress"):
+                badge = "🔄 `In Progress`"
+            else:
+                badge = "⏳ `Pending`"
+            created_str = r.get("created", "") or today[:10]
+            lines.append(
+                f"| **{r['id']}** | {r['title']} | `{r['module_id']}` | {created_str} | {badge} | [{r['id']}]({r['module_rel_path']}) |"
+            )
+    else:
+        lines.append("| — | *Chưa có yêu cầu nào được ghi nhận* | — | — | — | — |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 4. Tài Liệu Hướng Dẫn & Cấu Hình",
+        "",
+        "- 🧭 [Từ điển quy tắc định tuyến & Hướng dẫn tự động ghi yêu cầu](_routing-rules.md)",
+        "- 📋 [Quy tắc quản trị nghiệp vụ (Business Rule Governance)](../governance/business-rules/README.md)",
+        "- 🤖 [Chỉ thị AI Agent (.agents/requirement-router hoặc AGENTS.md)](../../AGENTS.md)",
+        "",
+    ])
+
+    index_file = req_dir / "_index.md"
+    existed = index_file.is_file()
+    tmp_file = index_file.with_name(index_file.name + ".arr-tmp")
+    tmp_file.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    os.replace(tmp_file, index_file)
+
+    try:
+        rel_index = index_file.relative_to(root).as_posix()
+    except ValueError:
+        rel_index = f"{CONFIG_NAME}/requirements/_index.md"
+
+    return {
+        "status": "updated" if existed else "created",
+        "file": str(index_file),
+        "relative_file": rel_index,
+        "total_requirements": total_reqs,
+        "pending": total_pending,
+        "in_progress": total_in_progress,
+        "completed": total_completed,
+    }
+
+
+def generate_routing_rules(project_id: str) -> dict[str, Any]:
+    """Generate or update the Routing Rules dictionary (_routing-rules.md) inside .requirement-router/requirements."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    req_dir = root / CONFIG_NAME / "requirements"
+    if not req_dir.is_dir():
+        raise RouterError(f"Requirements directory does not exist for project '{project_id}'.")
+
+    modules_data = get_modules(project)
+
+    lines: list[str] = [
+        "# AI Requirement Router — Từ Điển Định Tuyến & Cơ Chế Tự Động Ghi Yêu Cầu",
+        "",
+        f"> **Tài liệu cấu hình & chỉ thị:** `{CONFIG_NAME}/requirements/_routing-rules.md`  ",
+        f"> **Dự án:** `{project_id}`  ",
+        "> **Phiên bản:** 2.0  ",
+        f"> **Cập nhật:** {now_local()}  ",
+        "> **Mục đích:** Cung cấp từ điển thực thể (Entity Dictionary), từ khóa nhận diện đa ngôn ngữ, quy tắc phân loại 4 chiều (*Entity, Module, Feature, Type*) và **Cơ chế Tự Động Ghi Yêu Cầu (Autonomous Capture)** cho các AI Agent (Antigravity, Cursor, Claude Code, Codex, v.v.) trong các phiên chat.  ",
+        "",
+        "---",
+        "",
+        "## ⚡ CHỈ THỊ QUAN TRỌNG DÀNH CHO AI AGENT: TỰ ĐỘNG GHI YÊU CẦU TRONG PHIÊN CHAT",
+        "",
+        "> **NGUYÊN TẮC BẮT BUỘC (ZERO-PROMPT AUTONOMOUS CAPTURE):**  ",
+        "> Khi người dùng chat, thảo luận, đề cập hoặc mô tả bất kỳ yêu cầu phần mềm / tính năng mới / chỉnh sửa giao diện / quy tắc nghiệp vụ / báo cáo lỗi (bug):",
+        "> ",
+        "> 1. **TỰ ĐỘNG PHÂN LOẠI & GHI NGAY VÀO FILE (AUTO-SAVE):**  ",
+        ">    AI Agent phải ngay lập tức phân tích ngữ cảnh, xác định module thích hợp và tự động gọi công cụ lưu yêu cầu (`arr save --module <mod> ...` hoặc công cụ tương ứng).",
+        "> ",
+        "> 2. **TUYỆT ĐỐI KHÔNG HỎI XIN PHÉP NGƯỜI DÙNG ĐỂ CHẠY `arr save`:**  ",
+        ">    - **KHÔNG ĐƯỢC HỎI:** *\"Tôi có thể chạy lệnh `arr save --module teachers --title ...` không?\"*  ",
+        ">    - **KHÔNG ĐƯỢC** in ra câu lệnh `arr save` rồi chờ người dùng phê duyệt hoặc copy-paste.  ",
+        ">    - **HÃY THỰC THI NGAY** lệnh `arr save`, sau đó thông báo kết quả cho người dùng (mã REQ-ID, module, đường dẫn file).",
+        "> ",
+        "> 3. **KHI NÀO MỚI ĐƯỢC HỎI NGƯỜI DÙNG?**  ",
+        ">    Chỉ dừng lại hỏi khi và chỉ khi yêu cầu quá mơ hồ, độ tin cậy phân loại < 70% (`status == \"needs_clarification\"`), hoặc phát hiện trùng lặp hoàn toàn với yêu cầu đã có sẵn.",
+        "",
+        "---",
+        "",
+        "## 1. Nguyên Tắc Phân Loại 4 Chiều (Classification Dimensions)",
+        "",
+        "Khi người dùng chat một yêu cầu phát triển, Agent cần trích xuất 4 trường thông tin:",
+        "",
+        "1. **Entity (Thực thể kinh doanh):** Đối tượng dữ liệu trọng tâm chịu tác động (ví dụ: `Student`, `Teacher`, `Class`, `PaymentReceipt`, `Report`, `SystemSetting`).",
+        "2. **Module (Phân hệ chức năng):** Module đích sở hữu tính năng hoặc màn hình tương tác.",
+        "3. **Feature (Chức năng cụ thể):** Tính năng cụ thể thuộc module (ví dụ: `StudentList`, `CreateTeacher`, `PayrollSummary`, `AutoMailSettings`).",
+        "4. **Requirement Type (Loại yêu cầu):**",
+        "   - `ui`: Thay đổi giao diện, thêm cột, nút bấm, modal, responsive, cố định thead.",
+        "   - `feature`: Chức năng mới, mở rộng nghiệp vụ, thêm luồng xử lý.",
+        "   - `bug`: Sửa lỗi, khắc phục sai lệch dữ liệu hoặc giao diện.",
+        "   - `rule`: Ràng buộc nghiệp vụ, chính sách, validation, phân quyền.",
+        "   - `report`: Thống kê, biểu đồ, xuất báo cáo excel/pdf.",
+        "   - `permission`: Phân quyền vai trò (Role), quyền chi nhánh, menu truy cập.",
+        "   - `integration`: Tích hợp dịch vụ ngoài (SMS, Zalo, cổng thanh toán, SMTP).",
+        "",
+        "---",
+        "",
+        "## 2. Bảng Ánh Xạ Module & Từ Điển Nhận Diện (Routing Dictionary)",
+        "",
+        "| Module | Tiền tố ID | Thư mục & File đích | Từ khóa nhận diện tiếng Việt & tiếng Anh (Aliases) |",
+        "|---|---|---|---|",
+    ]
+
+    for mod in modules_data:
+        mid = mod["id"]
+        mname = mod.get("name", mid)
+        mfile_rel = mod.get("file", f"{CONFIG_NAME}/requirements/{mid}/{mid}-requirement.md")
+        prefix = re.sub(r"[^A-Z0-9]", "", mid.upper())[:3] or "GEN"
+        aliases = mod.get("aliases", [])
+        aliases_str = ", ".join(aliases) if aliases else mname
+        lines.append(f"| **{mid}** | `{prefix}` | `{mfile_rel}` | {aliases_str} |")
+
+    lines.extend([
+        "",
+        "---",
+        "",
+        "## 3. Quy Tắc Giải Quyết Xung Đột & Đa Module (Cross-cutting Rules)",
+        "",
+        "1. **Ưu tiên Module/Màn hình chính (Primary Entity Priority):**",
+        "   - Nếu câu lệnh có nhiều từ khóa thuộc các module khác nhau, module nào là **nơi thực hiện giao diện hoặc quản lý dữ liệu chính** sẽ được chọn làm Primary Module. Các module khác đưa vào `--related`.",
+        "2. **Ngưỡng tin cậy (Confidence Threshold):**",
+        "   - Nếu mức độ tự tin nhận diện module $\\ge 70\\%$: **Tự động lưu ngay lập tức**.",
+        "   - Nếu mức độ tự tin $< 70\\%$: Agent hỏi làm rõ 1 câu ngắn gọn trước khi lưu.",
+        "3. **Safety boundary:**",
+        "   - Không capture các câu hỏi giải thích đơn thuần, câu chào hỏi hoặc thảo luận lý thuyết ngoài phạm vi yêu cầu dự án.",
+        "",
+        "---",
+        "",
+        "## 4. Định Dạng JSON Phân Loại Chuẩn (Classification Schema)",
+        "",
+        "```json",
+        "{",
+        '  "entity": "Student",',
+        '  "module": "students",',
+        '  "module_prefix": "STU",',
+        '  "feature": "Student List",',
+        '  "type": "ui",',
+        f'  "target_file": "{CONFIG_NAME}/requirements/students/student-requirement.md",',
+        '  "related_modules": [],',
+        '  "title": "Thêm cột ngày sinh vào danh sách học viên",',
+        '  "description": "Bổ sung cột ngày sinh và bộ lọc chi nhánh",',
+        '  "acceptance_criteria": [',
+        '    "Hiển thị cột Ngày sinh định dạng dd/MM/yyyy",',
+        '    "Bộ lọc chi nhánh hoạt động chính xác"',
+        "  ],",
+        '  "raw_chat": "Danh sách học viên: hãy thêm cột ngày sinh và lọc theo chi nhánh",',
+        '  "confidence": 0.95',
+        "}",
+        "```",
+        "",
+    ])
+
+    routing_file = req_dir / "_routing-rules.md"
+    existed = routing_file.is_file()
+    tmp_file = routing_file.with_name(routing_file.name + ".arr-tmp")
+    tmp_file.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    os.replace(tmp_file, routing_file)
+
+    try:
+        rel_routing = routing_file.relative_to(root).as_posix()
+    except ValueError:
+        rel_routing = f"{CONFIG_NAME}/requirements/_routing-rules.md"
+
+    return {
+        "status": "updated" if existed else "created",
+        "file": str(routing_file),
+        "relative_file": rel_routing,
+        "modules_count": len(modules_data),
+    }
+
+
+def ensure_requirements_meta_files(project_id: str, create_if_missing: bool = False) -> dict[str, Any]:
+    """Generate or update _index.md and _routing-rules.md ONLY IF .requirement-router/requirements/ exists."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    req_dir = root / CONFIG_NAME / "requirements"
+    if not req_dir.is_dir():
+        if create_if_missing:
+            req_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            return {
+                "status": "skipped",
+                "reason": "requirements directory does not exist yet",
+            }
+    idx = generate_requirements_index(project_id)
+    rout = generate_routing_rules(project_id)
+    return {
+        "status": "generated",
+        "project_id": project_id,
+        "index_file": idx["file"],
+        "relative_index_file": idx["relative_file"],
+        "routing_file": rout["file"],
+        "relative_routing_file": rout["relative_file"],
+        "total_requirements": idx["total_requirements"],
     }
 
 

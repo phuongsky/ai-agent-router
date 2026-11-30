@@ -642,6 +642,34 @@ class CliTestCase(unittest.TestCase):
         self.assertTrue(payload2["success"])
         self.assertTrue(payload2["data"]["initialized"])
 
+    def test_index_cli(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+        # 1. Calling arr index generates both meta files
+        rc1, payload1, _ = self.run_cli(["index"], cwd=self.project_dir)
+        self.assertEqual(rc1, 0)
+        self.assertTrue(payload1["success"])
+        self.assertEqual(payload1["data"]["status"], "generated")
+        req_dir = self.project_dir / ".requirement-router" / "requirements"
+        self.assertTrue((req_dir / "_index.md").is_file())
+        self.assertTrue((req_dir / "_routing-rules.md").is_file())
+
+        # 2. Saving a requirement updates the index automatically
+        self.run_cli(
+            [
+                "save",
+                "--module",
+                "students",
+                "--title",
+                "Add student email",
+                "--request",
+                "Student roster: add email column",
+            ],
+            cwd=self.project_dir,
+        )
+        index_content = (req_dir / "_index.md").read_text(encoding="utf-8")
+        self.assertIn("Add student email", index_content)
+        self.assertIn("REQ-STU-0001", index_content)
+
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()
         existing_pp = env.get("PYTHONPATH", "")

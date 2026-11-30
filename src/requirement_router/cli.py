@@ -191,6 +191,10 @@ def build_parser() -> argparse.ArgumentParser:
     gov_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     _add_json_flag(gov_status_p)
 
+    index_p = sub.add_parser("index", help="Generate or update requirements Master Index (_index.md) and Routing Rules (_routing-rules.md)")
+    index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(index_p)
+
     return parser
 
 
@@ -381,6 +385,11 @@ def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
     raise core.RouterError(f"Unknown governance subcommand: {args.gov_command}")
 
 
+def _handle_index(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    return core.ensure_requirements_meta_files(project["id"], create_if_missing=True)
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -396,6 +405,7 @@ _HANDLERS = {
     "export": _handle_export,
     "plan": _handle_plan,
     "governance": _handle_governance,
+    "index": _handle_index,
 }
 
 

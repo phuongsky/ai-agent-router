@@ -862,24 +862,48 @@ arr governance status [--project PROJECT_ID] [--json]
   ]
 }
 ```
-  "relative_governance_dir": ".requirement-router/governance",
-  "modules": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
-  "configured_module_rules_dirs": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
-  "rules_count": 8,
-  "rules": [
-    {
-      "id": "BR-CORE-001",
-      "title": "Platform Core Access Control and Invariant Protection",
-      "domain": "Platform",
-      "category": "CORE",
-      "priority": "CRITICAL",
-      "status": "ACTIVE",
-      "protection": "STRICT",
-      "file": ".requirement-router/governance/rules/core/BR-CORE-001/rule.yaml"
-    }
-  ]
+
+---
+
+### 14. `arr index`
+
+Generate or refresh the requirements Master Index (`_index.md`) and Routing Rules dictionary (`_routing-rules.md`) inside `.requirement-router/requirements/`.
+
+> **Note:** These two companion files are generated only after the `.requirement-router/requirements` folder is created. Once created, `arr save` and `arr plan` automatically keep them synchronized. Use `arr index` to explicitly refresh or inspect them.
+
+**Syntax:**
+
+```bash
+arr index [--project PROJECT_ID] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr index --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "status": "generated",
+  "project_id": "demo-crm",
+  "index_file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\_index.md",
+  "relative_index_file": ".requirement-router/requirements/_index.md",
+  "routing_file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\_routing-rules.md",
+  "relative_routing_file": ".requirement-router/requirements/_routing-rules.md",
+  "total_requirements": 3
 }
 ```
+
 
 
 

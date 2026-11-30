@@ -93,7 +93,15 @@ When re-scanning a project that already has modules, propose **only new** module
 
 ## 3. Autonomous Requirement Workflow
 
-Only capture requirements when the user asks to record/save/log a requirement, feature, bug, enhancement, or change request. Do not capture ordinary questions, explanations, or general conversation.
+### ⚡ Autonomous Chat Requirement Capture (Zero-Prompt Auto-Save)
+
+When the user discusses, mentions, outlines, or requests any software requirement, feature, UI update, business rule, or bug fix during chat:
+- **Execute immediately and autonomously:** Do **NOT** stop to ask permission (never ask: *"Should I run `arr save --module <mod> --title ...`?"*).
+- **Never prompt for approval:** Do **NOT** output the `arr save` command waiting for user approval. Execute it directly via CLI or MCP tool, confirm `data.status == "saved"`, and report the requirement ID and destination file path.
+- **Reference routing rules:** Refer to `.requirement-router/requirements/_routing-rules.md` (and `_index.md`) for module definitions, aliases, and classification rules.
+- **When to clarify:** Only ask clarifying questions if `arr classify` returns `status == "needs_clarification"` or confidence is low (< 70%).
+
+Do not capture ordinary questions, explanations, or general conversation.
 
 ### Step 1: Resolve or Auto-Register Project
 
@@ -192,6 +200,7 @@ Report clearly to the user:
 - **Title**
 - **Destination file path** (`data.file`)
 - **Analysis & Plan file path** (`data.analysis_plan_file` — companion `<module>-requirement-analysis-plan.md` automatically maintained alongside requirement markdown, also refreshable via `arr plan --module <module>` or `arr plan --all`)
+- **Master Index & Routing Rules** (automatically generated & refreshed in `.requirement-router/requirements/_index.md` and `_routing-rules.md` as soon as the `requirements/` directory is created, also refreshable via `arr index`)
 - **Status & brief summary** (saved, duplicate/possible duplicate, or actual `error.code` and `error.message` on failure)
 - **Share hint** (only when saved): name the changed file and suggest the user commit it so teammates and other agents see it (see section 4.1). Do not run the commit yourself.
 

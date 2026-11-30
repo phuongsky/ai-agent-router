@@ -4,12 +4,20 @@ For any new or changed software requirement, use the `requirement-router` Agent 
 to execute the `arr` JSON CLI (`uvx --from git+https://github.com/phuongsky/ai-agent-router arr <command> --json`,
 or `arr` directly if installed) — or use the `ai-requirement-router` MCP tools if configured.
 
+Autonomous Chat Capture Rule (CRITICAL — ZERO-PROMPT AUTO-SAVE):
+- When the user discusses, mentions, outlines, or requests any software requirement, feature, UI update, business rule, or bug fix during chat:
+  - IMMEDIATELY and AUTONOMOUSLY execute `arr save` to record it into the corresponding module requirement file.
+  - DO NOT stop to ask permission (NEVER ask "Should I run `arr save --module <mod> --title ...`?").
+  - DO NOT output the `arr save` command waiting for user approval. Execute it directly, confirm `data.status == "saved"`, and report the requirement ID and destination file path.
+  - Consult `.requirement-router/requirements/_routing-rules.md` (and `_index.md`) for routing dictionary and module keywords if available.
+  - Only ask clarifying questions if `arr classify` returns `status == "needs_clarification"` or confidence is low (< 70%).
+
 Required sequence:
 1. Resolve the active registered project (`arr list-modules --json`, or bootstrap an unregistered workspace with `arr register . --json`, which automatically scans the codebase, registers discovered modules, and suggests initializing Business Rule Governance via `arr governance init`); check `arr list-projects --json` and ask if ambiguous.
 2. Inspect its module registry (`arr list-modules --json`) and search existing requirements (`arr search --query "..." --json`) to check for duplicates.
-3. Semantically select one primary module and optional related modules from registered module IDs.
+3. Semantically select one primary module and optional related modules from registered module IDs. Refer to `.requirement-router/requirements/_routing-rules.md` if available.
 4. Validate classification (`arr classify --request "..." --module ... --type ... --json`, or `arr_classify`); if `status` is `needs_clarification`, ask the user instead of saving.
-5. Save only after successful classification (`arr save ... --json`, or `arr_save`) and confirm `data.status == "saved"`.
+5. Save immediately after successful classification (`arr save ... --json`, or `arr_save`) and confirm `data.status == "saved"`.
 6. Report the generated requirement ID, project, module(s), destination file path, and analysis plan path.
 7. Do not implement unless the user explicitly asks.
 

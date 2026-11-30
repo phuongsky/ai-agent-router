@@ -533,6 +533,55 @@ class CoreTestCase(unittest.TestCase):
         self.assertEqual(second_init["status"], "already_initialized")
         self.assertIn("Custom Rule", custom_rule_file.read_text(encoding="utf-8"))
 
+    def test_requirements_meta_files_lifecycle(self) -> None:
+        """Verify _index.md and _routing-rules.md are ONLY generated after requirements/ directory exists."""
+        proj_dir = self.tmp_path / "meta-crm"
+        proj_dir.mkdir()
+        core.auto_register_project(path=proj_dir, project_id="meta-crm", name="Meta CRM")
+
+        rr_dir = proj_dir / ".requirement-router"
+        req_dir = rr_dir / "requirements"
+        index_file = req_dir / "_index.md"
+        routing_file = req_dir / "_routing-rules.md"
+
+        # 1. Before requirements/ exists: ensure_requirements_meta_files skips without creating files
+        self.assertFalse(req_dir.exists())
+        skip_res = core.ensure_requirements_meta_files("meta-crm", create_if_missing=False)
+        self.assertEqual(skip_res["status"], "skipped")
+        self.assertFalse(index_file.exists())
+        self.assertFalse(routing_file.exists())
+
+        # 2. Saving first requirement creates requirements/ and generates both meta files
+        save_res = core.save_requirement(
+            project_id="meta-crm",
+            request_text="Student roster: add date of birth column",
+            ai_module="students",
+            title="Add date of birth column",
+            description="Display date of birth in student roster.",
+            ai_type="ui",
+            acceptance_criteria=["Display date of birth"],
+        )
+        self.assertEqual(save_res["status"], "saved")
+        self.assertTrue(req_dir.is_dir())
+        self.assertTrue(index_file.is_file(), "_index.md must be generated after requirements folder is created")
+        self.assertTrue(routing_file.is_file(), "_routing-rules.md must be generated after requirements folder is created")
+        self.assertIn("index_file", save_res)
+        self.assertIn("routing_rules_file", save_res)
+
+        # 3. Inspect _routing-rules.md content: autonomous capture directive & routing dictionary
+        routing_content = routing_file.read_text(encoding="utf-8")
+        self.assertIn("CHỈ THỊ QUAN TRỌNG DÀNH CHO AI AGENT", routing_content)
+        self.assertIn("ZERO-PROMPT AUTONOMOUS CAPTURE", routing_content)
+        self.assertIn("students", routing_content)
+        self.assertIn("STU", routing_content)
+
+        # 4. Inspect _index.md content: statistics & recent requirements table
+        index_content = index_file.read_text(encoding="utf-8")
+        self.assertIn("# AI Requirement Router — Bảng Chỉ Mục Tổng Hợp (Master Index)", index_content)
+        self.assertIn("REQ-STU-0001", index_content)
+        self.assertIn("Add date of birth column", index_content)
+        self.assertIn("students", index_content)
+
 
 if __name__ == "__main__":
     unittest.main()
