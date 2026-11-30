@@ -676,9 +676,12 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle 
 
 ### 12. `arr plan`
 
-Generate or update the companion `<module>-requirement-analysis-plan.md` for a specific module or all modules in the project. This file breaks requirements down into domain scope, architectural impact, technical phases, and an interactive verification checklist.
+Generate or update **two companion files** for a specific module or all modules in the project:
 
-> **Note:** `arr save` automatically generates and updates this companion file upon saving requirements. Use `arr plan` when you want to explicitly generate, resynchronize, or refresh plans across one or all modules.
+1. **`<module>-requirement.md`** — The requirement listing file. Created with an empty standard template if it does not exist yet, so the file is always ensured.
+2. **`<module>-requirement-analysis-plan.md`** — The analysis and implementation plan file. Breaks requirements down into domain scope, architectural impact, technical phases, and an interactive verification checklist.
+
+> **Note:** `arr save` automatically generates and updates both companion files upon saving requirements. Use `arr plan` when you want to explicitly generate, resynchronize, or refresh plans across one or all modules — even before any requirements have been recorded.
 
 **Syntax:**
 
@@ -690,8 +693,8 @@ arr plan (--module MODULE | --all) [--project PROJECT_ID] [--json]
 
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
-| `--module MODULE`, `-m` | Conditional | None | Target module ID to generate/update analysis plan for. |
-| `--all` | Conditional | `false` | Generate/update analysis plans for all registered modules in the project. |
+| `--module MODULE`, `-m` | Conditional | None | Target module ID to generate/update both files for. |
+| `--all` | Conditional | `false` | Generate/update both files for all registered modules in the project. |
 | `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
 | `--json` | No | Enabled | Emit JSON envelope. |
 
@@ -708,11 +711,16 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --module st
   "status": "updated",
   "project_id": "demo-crm",
   "module": "students",
+  "requirement_file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\students\\student-requirement.md",
+  "relative_requirement_file": ".requirement-router/requirements/students/student-requirement.md",
+  "requirement_file_created": false,
   "file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\students\\student-requirement-analysis-plan.md",
   "relative_file": ".requirement-router/requirements/students/student-requirement-analysis-plan.md",
   "requirements_count": 3
 }
 ```
+
+> **`requirement_file_created`** is `true` when the requirement listing file was absent and was automatically initialized with an empty template. It is `false` when the file already existed.
 
 **Example (all modules):**
 
@@ -730,6 +738,9 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all --jso
       "status": "updated",
       "project_id": "demo-crm",
       "module": "students",
+      "requirement_file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\students\\student-requirement.md",
+      "relative_requirement_file": ".requirement-router/requirements/students/student-requirement.md",
+      "requirement_file_created": false,
       "file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\students\\student-requirement-analysis-plan.md",
       "relative_file": ".requirement-router/requirements/students/student-requirement-analysis-plan.md",
       "requirements_count": 3
@@ -738,9 +749,12 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all --jso
       "status": "created",
       "project_id": "demo-crm",
       "module": "teachers",
+      "requirement_file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\teachers\\teacher-requirement.md",
+      "relative_requirement_file": ".requirement-router/requirements/teachers/teacher-requirement.md",
+      "requirement_file_created": true,
       "file": "E:\\Web\\demo-crm\\.requirement-router\\requirements\\teachers\\teacher-requirement-analysis-plan.md",
       "relative_file": ".requirement-router/requirements/teachers/teacher-requirement-analysis-plan.md",
-      "requirements_count": 1
+      "requirements_count": 0
     }
   ]
 }

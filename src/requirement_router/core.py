@@ -1268,8 +1268,24 @@ def generate_or_update_analysis_plan(project_id: str, module_id: str) -> dict[st
     plan_full_path = safe_path(root, plan_file_rel)
     plan_full_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Ensure the requirement file exists (create a standard empty template if missing)
+    req_file_created = False
+    if not req_full_path.is_file():
+        req_full_path.parent.mkdir(parents=True, exist_ok=True)
+        mid = module["id"]
+        mod_name_tmp = module.get("name", mid)
+        req_template = (
+            f"# {mod_name_tmp} Requirements\n\n"
+            "*No requirements recorded yet. "
+            f"Use `arr save --module {mid}` to add requirements.*\n"
+        )
+        temp_req = req_full_path.with_name(req_full_path.name + ".arr-tmp")
+        temp_req.write_text(req_template, encoding="utf-8", newline="\n")
+        os.replace(temp_req, req_full_path)
+        req_file_created = True
+
     # Parse requirements from requirement markdown
-    req_content = req_full_path.read_text(encoding="utf-8") if req_full_path.is_file() else ""
+    req_content = req_full_path.read_text(encoding="utf-8")
     requirements = parse_requirements_from_markdown(req_content)
 
     existed = plan_full_path.is_file()
@@ -1395,10 +1411,18 @@ def generate_or_update_analysis_plan(project_id: str, module_id: str) -> dict[st
     except ValueError:
         rel_plan = plan_file_rel
 
+    try:
+        rel_req = req_full_path.relative_to(root).as_posix()
+    except ValueError:
+        rel_req = req_file_rel
+
     return {
         "status": "updated" if existed else "created",
         "project_id": project_id,
         "module": module["id"],
+        "requirement_file": str(req_full_path),
+        "relative_requirement_file": rel_req,
+        "requirement_file_created": req_file_created,
         "file": str(plan_full_path),
         "relative_file": rel_plan,
         "requirements_count": len(requirements),

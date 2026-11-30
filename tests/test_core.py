@@ -426,10 +426,42 @@ class CoreTestCase(unittest.TestCase):
         self.assertIn("- [x] [REQ-STU-0001] Display date of birth", updated_content)
         self.assertIn("Keep existing pagination untouched.", updated_content)
 
+        # Verify requirement file is returned and exists
+        req_file_path = Path(save_res_2["analysis_plan_file"])
+        req_md = req_file_path.with_name(req_file_path.name.replace("-analysis-plan.md", ".md"))
+        self.assertTrue(req_md.is_file(), "Requirement listing file must exist alongside the analysis plan")
+
         # Test plan generator function directly for all modules
         all_res = core.generate_all_analysis_plans("demo-crm")
         self.assertEqual(all_res["project_id"], "demo-crm")
         self.assertGreaterEqual(len(all_res["plans"]), 1)
+        for plan_entry in all_res["plans"]:
+            self.assertIn("requirement_file", plan_entry)
+            self.assertTrue(Path(plan_entry["requirement_file"]).is_file())
+
+    def test_analysis_plan_creates_requirement_file_when_missing(self) -> None:
+        """arr plan on a fresh module with no saved requirements must still create both files."""
+        fresh_dir = self.tmp_path / "fresh-plan"
+        fresh_dir.mkdir()
+        core.auto_register_project(path=fresh_dir, project_id="fresh-plan", name="Fresh Plan")
+
+        # Confirm requirement file does NOT exist yet
+        rr_dir = fresh_dir / ".requirement-router"
+        req_file = rr_dir / "requirements" / "students" / "student-requirement.md"
+        plan_file = rr_dir / "requirements" / "students" / "student-requirement-analysis-plan.md"
+        self.assertFalse(req_file.is_file(), "Requirement file should not exist before first plan call")
+
+        # Call plan — both files must now be created
+        res = core.generate_or_update_analysis_plan("fresh-plan", "students")
+        self.assertEqual(res["status"], "created")
+        self.assertTrue(res["requirement_file_created"], "requirement_file_created must be True when file was absent")
+        self.assertIn("requirement_file", res)
+        self.assertTrue(req_file.is_file(), "Requirement listing file must be created by plan")
+        self.assertTrue(plan_file.is_file(), "Analysis plan file must be created by plan")
+
+        # Calling plan again must be idempotent — requirement_file_created is now False
+        res2 = core.generate_or_update_analysis_plan("fresh-plan", "students")
+        self.assertFalse(res2["requirement_file_created"], "requirement_file_created must be False when file already exists")
 
     def test_init_governance_structure(self) -> None:
         proj_dir = self.tmp_path / "gov-crm"

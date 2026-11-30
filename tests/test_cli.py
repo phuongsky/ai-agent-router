@@ -603,7 +603,13 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc1, 0)
         self.assertTrue(payload1["success"])
         self.assertEqual(payload1["data"]["module"], "students")
-        self.assertTrue(Path(payload1["data"]["file"]).is_file())
+        plan_file = Path(payload1["data"]["file"])
+        self.assertTrue(plan_file.is_file())
+        # Both the requirement listing file AND the analysis plan must exist
+        req_file = self.project_dir / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        self.assertTrue(req_file.is_file(), "Requirement listing file must exist alongside the analysis plan")
+        self.assertIn("requirement_file", payload1["data"])
+        self.assertEqual(Path(payload1["data"]["requirement_file"]).name, "student-requirement.md")
 
         # arr plan --all
         rc2, payload2, _ = self.run_cli(["plan", "--all"], cwd=self.project_dir)
