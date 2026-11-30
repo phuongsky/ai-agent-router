@@ -189,12 +189,12 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules --j
       "name": "Students",
       "file": ".requirement-router/requirements/students/student-requirement.md",
       "aliases": [
-        "học viên",
-        "hoc vien",
         "student",
         "students",
-        "danh sách học viên",
-        "hồ sơ học viên"
+        "student roster",
+        "student profiles",
+        "learner",
+        "trainee"
       ]
     }
   ]
@@ -474,7 +474,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr scan --json
       "id": "orders",
       "name": "Orders",
       "file": ".requirement-router/requirements/orders/orders-requirement.md",
-      "aliases": ["orders", "order", "đơn hàng", "don hang"]
+      "aliases": ["orders", "order", "purchase orders", "sales orders"]
     }
   ],
   "truncated": false

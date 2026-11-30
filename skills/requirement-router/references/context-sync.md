@@ -54,8 +54,8 @@ Inside `AGENTS.md`:
 <!-- arr:begin v1 -->
 ### Requirements Index
 Run `arr search --query "<keyword>"` before adding new requirements.
-- **students**: `.requirement-router/requirements/students/student-requirement.md` (học viên, student)
-- **teachers**: `.requirement-router/requirements/teachers/teacher-requirement.md` (giáo viên, teacher)
+- **students**: `.requirement-router/requirements/students/student-requirement.md` (students, student)
+- **teachers**: `.requirement-router/requirements/teachers/teacher-requirement.md` (teachers, teacher)
 <!-- arr:end -->
 ```
 

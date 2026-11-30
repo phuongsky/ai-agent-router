@@ -6,11 +6,11 @@
       "name": "Students",
       "file": ".requirement-router/requirements/students/student-requirement.md",
       "aliases": [
-        "học viên",
-        "hoc vien",
         "student",
         "students",
-        "danh sách học viên"
+        "student roster",
+        "learner",
+        "trainee"
       ]
     },
     {
@@ -18,11 +18,11 @@
       "name": "Teachers",
       "file": ".requirement-router/requirements/teachers/teacher-requirement.md",
       "aliases": [
-        "giáo viên",
-        "giao vien",
         "teacher",
         "teachers",
-        "giảng viên"
+        "instructor",
+        "faculty",
+        "tutor"
       ]
     },
     {
@@ -30,10 +30,11 @@
       "name": "Reports",
       "file": ".requirement-router/requirements/reports/report-requirement.md",
       "aliases": [
-        "báo cáo",
-        "bao cao",
         "report",
-        "thống kê"
+        "reports",
+        "reporting",
+        "analytics",
+        "statistics"
       ]
     },
     {
@@ -41,9 +42,11 @@
       "name": "General",
       "file": ".requirement-router/requirements/general/general-requirement.md",
       "aliases": [
-        "hệ thống",
-        "he thong",
-        "cấu hình chung"
+        "system",
+        "general",
+        "global",
+        "settings",
+        "configuration"
       ]
     }
   ]

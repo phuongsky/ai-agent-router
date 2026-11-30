@@ -187,19 +187,19 @@ def default_modules() -> dict[str, Any]:
         "schema_version": 1,
         "modules": [
             {"id": "students", "name": "Students", "file": f"{CONFIG_NAME}/requirements/students/student-requirement.md",
-             "aliases": ["học viên", "hoc vien", "student", "students", "danh sách học viên", "hồ sơ học viên"]},
+             "aliases": ["student", "students", "student roster", "học viên", "hoc vien", "danh sách học viên", "hồ sơ học viên"]},
             {"id": "teachers", "name": "Teachers", "file": f"{CONFIG_NAME}/requirements/teachers/teacher-requirement.md",
-             "aliases": ["giáo viên", "giao vien", "teacher", "teachers", "giảng viên"]},
+             "aliases": ["teacher", "teachers", "instructor", "faculty", "giáo viên", "giao vien", "giảng viên"]},
             {"id": "sales", "name": "Sales", "file": f"{CONFIG_NAME}/requirements/sales/sales-requirement.md",
-             "aliases": ["sale", "sales", "nhân viên kinh doanh", "doanh số", "hoa hồng"]},
+             "aliases": ["sale", "sales", "revenue", "commission", "nhân viên kinh doanh", "doanh số", "hoa hồng"]},
             {"id": "reports", "name": "Reports", "file": f"{CONFIG_NAME}/requirements/reports/report-requirement.md",
-             "aliases": ["báo cáo", "bao cao", "report", "reports", "thống kê", "thong ke"]},
+             "aliases": ["report", "reports", "analytics", "statistics", "báo cáo", "bao cao", "thống kê", "thong ke"]},
             {"id": "permissions", "name": "Permissions", "file": f"{CONFIG_NAME}/requirements/permissions/permission-requirement.md",
-             "aliases": ["phân quyền", "phan quyen", "permission", "permissions", "vai trò", "role"]},
+             "aliases": ["permission", "permissions", "role", "roles", "phân quyền", "phan quyen", "vai trò"]},
             {"id": "notifications", "name": "Notifications", "file": f"{CONFIG_NAME}/requirements/notifications/notification-requirement.md",
-             "aliases": ["thông báo", "thong bao", "notification", "notifications", "email", "zalo"]},
+             "aliases": ["notification", "notifications", "email", "alerts", "thông báo", "thong bao", "zalo"]},
             {"id": "general", "name": "General", "file": f"{CONFIG_NAME}/requirements/general/general-requirement.md",
-             "aliases": ["cấu hình chung", "he thong", "hệ thống", "general", "system"]},
+             "aliases": ["general", "system", "global", "settings", "configuration", "cấu hình chung", "he thong", "hệ thống"]},
         ],
     }
 
@@ -288,7 +288,7 @@ def classify(project_id: str, request_text: str, ai_module: str = "",
             if term and f" {term} " in haystack:
                 matched.append(alias)
                 # More specific aliases contribute more than short generic terms.
-                score += min(0.22, 0.07 + len(term.split()) * 0.035)
+                score += min(0.30, 0.18 + len(term.split()) * 0.05)
         score = min(score, 0.92)
         if ai_module and ai_module.casefold() == module["id"].casefold():
             score = max(score, 0.74)
@@ -462,24 +462,25 @@ _COMMON_SUFFIXES = (
     "Context", "Interface", "Factory", "Handler", "Consumer", "Producer",
 )
 
-_VIETNAMESE_SYNONYMS: dict[str, list[str]] = {
-    "booking": ["đặt phòng", "dat phong", "đặt chỗ", "dat cho"],
-    "guest": ["khách hàng", "khach hang", "khách", "khach"],
-    "room": ["phòng", "phong", "phòng nghỉ", "phong nghi"],
-    "rate": ["giá phòng", "gia phong", "bảng giá", "bang gia"],
-    "payment": ["thanh toán", "thanh toan", "hóa đơn", "hoa don"],
-    "order": ["đơn hàng", "don hang"],
-    "product": ["sản phẩm", "san pham"],
-    "customer": ["khách hàng", "khach hang"],
-    "employee": ["nhân viên", "nhan vien"],
-    "student": ["học viên", "hoc vien"],
-    "teacher": ["giáo viên", "giao vien"],
-    "report": ["báo cáo", "bao cao", "thống kê", "thong ke"],
-    "invoice": ["hóa đơn", "hoa don"],
-    "schedule": ["lịch trình", "lich trinh", "lịch học", "lich hoc"],
-    "course": ["khóa học", "khoa hoc"],
-    "class": ["lớp học", "lop hoc"],
+_DOMAIN_SYNONYMS: dict[str, list[str]] = {
+    "booking": ["reservation", "bookings", "schedule", "đặt phòng", "dat phong", "đặt chỗ", "dat cho"],
+    "guest": ["visitor", "guests", "client", "khách hàng", "khach hang", "khách", "khach"],
+    "room": ["rooms", "accommodation", "unit", "phòng", "phong", "phòng nghỉ", "phong nghi"],
+    "rate": ["pricing", "price", "tariff", "giá phòng", "gia phong", "bảng giá", "bang gia"],
+    "payment": ["billing", "invoice", "checkout", "thanh toán", "thanh toan", "hóa đơn", "hoa don"],
+    "order": ["orders", "purchase", "đơn hàng", "don hang"],
+    "product": ["products", "item", "inventory", "sản phẩm", "san pham"],
+    "customer": ["customers", "client", "buyer", "khách hàng", "khach hang"],
+    "employee": ["staff", "worker", "personnel", "nhân viên", "nhan vien"],
+    "student": ["students", "learner", "trainee", "học viên", "hoc vien"],
+    "teacher": ["teachers", "instructor", "faculty", "giáo viên", "giao vien"],
+    "report": ["reports", "analytics", "statistics", "báo cáo", "bao cao", "thống kê", "thong ke"],
+    "invoice": ["invoices", "bill", "billing", "hóa đơn", "hoa don"],
+    "schedule": ["timetable", "calendar", "agenda", "lịch trình", "lich trinh", "lịch học", "lich hoc"],
+    "course": ["courses", "curriculum", "syllabus", "khóa học", "khoa hoc"],
+    "class": ["classes", "cohort", "classroom", "lớp học", "lop hoc"],
 }
+_VIETNAMESE_SYNONYMS = _DOMAIN_SYNONYMS
 
 
 def _pluralize_slug(slug: str) -> str:

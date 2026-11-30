@@ -171,7 +171,7 @@ class CliTestCase(unittest.TestCase):
         self.run_cli(["register", "."], cwd=self.project_dir)
 
         rc, payload, _ = self.run_cli(
-            ["classify", "--request", "Danh sách học viên: thêm cột ngày sinh"],
+            ["classify", "--request", "Student roster: add date of birth column"],
             cwd=self.project_dir,
         )
         self.assertEqual(rc, 0)
@@ -185,7 +185,7 @@ class CliTestCase(unittest.TestCase):
                 "--project",
                 "demo-crm",
                 "--text",
-                "Bổ sung field phone",
+                "Add phone field",
                 "--module",
                 "teachers",
                 "--type",
@@ -206,17 +206,17 @@ class CliTestCase(unittest.TestCase):
                 "--module",
                 "students",
                 "--title",
-                "Thêm cột ngày sinh",
+                "Add date of birth column",
                 "--request",
-                "Danh sách học viên: thêm cột ngày sinh",
+                "Student roster: add date of birth column",
                 "--description",
-                "Hiển thị ngày sinh trong bảng.",
+                "Display date of birth in the table.",
                 "--type",
                 "ui",
                 "--criteria",
-                "Hiển thị ngày sinh",
+                "Display date of birth",
                 "--criteria",
-                "Định dạng dd/MM/yyyy",
+                "Format dd/MM/yyyy",
                 "--related",
                 "teachers,permissions",
             ],
@@ -228,8 +228,8 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(payload["data"]["requirement_id"], "REQ-STU-0001")
 
         saved_text = Path(payload["data"]["file"]).read_text(encoding="utf-8")
-        self.assertIn("- [ ] Hiển thị ngày sinh", saved_text)
-        self.assertIn("- [ ] Định dạng dd/MM/yyyy", saved_text)
+        self.assertIn("- [ ] Display date of birth", saved_text)
+        self.assertIn("- [ ] Format dd/MM/yyyy", saved_text)
         self.assertIn("teachers, permissions", saved_text)
 
         # Also verify JSON array criteria and omitted --request defaulting to title
@@ -286,15 +286,15 @@ class CliTestCase(unittest.TestCase):
                 "--module",
                 "students",
                 "--title",
-                "Thêm cột ngày sinh",
+                "Add birth date column",
                 "--request",
-                "Danh sách học viên: thêm cột ngày sinh",
+                "Student roster: add date of birth column",
             ],
             cwd=self.project_dir,
         )
 
         rc, payload, _ = self.run_cli(
-            ["search", "--query", "ngày sinh", "--limit", "5"],
+            ["search", "--query", "birth date", "--limit", "5"],
             cwd=self.project_dir,
         )
         self.assertEqual(rc, 0)

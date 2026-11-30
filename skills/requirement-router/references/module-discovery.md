@@ -41,7 +41,7 @@ Use the evidence from several sources before creating a module. One folder with 
 Aliases drive keyword matching, so they must be specific.
 
 - Always include: the `id`, the singular form, and the English `name` in lowercase.
-- If the project docs, UI strings, or the user's messages are in Vietnamese (or another language), add that language's terms **both with and without diacritics** (`báo cáo`, `bao cao`). Only add a language the project actually uses.
+- If the project docs, UI strings, or the user's messages are in a non-English language (or multilingual), add that language's terms (for diacritic languages, include variants both with and without diacritics). Only add a language the project actually uses.
 - Prefer terms seen in the code or UI (route names, table names, menu labels) over invented synonyms.
 - **No alias may appear in two modules.** `add-modules` rejects conflicts. When two modules legitimately overlap, keep the term on the more specific module only.
 - Avoid generic words (`system`, `data`, `management`, `list`, `page`) outside the `general` module.
@@ -66,7 +66,7 @@ Mention any area you deliberately merged or skipped and why.
       "id": "reports",
       "name": "Reports",
       "file": ".requirement-router/requirements/reports/report-requirement.md",
-      "aliases": ["report", "reports", "báo cáo", "bao cao", "thống kê", "thong ke"]
+      "aliases": ["report", "reports", "analytics", "statistics", "reporting"]
     }
   ]
 }

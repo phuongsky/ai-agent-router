@@ -37,26 +37,31 @@ class CoreTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_register_and_classify_student(self) -> None:
-        result = core.classify("demo-crm", "Danh sách học viên: thêm cột ngày sinh")
+        result = core.classify("demo-crm", "Student roster: add date of birth column")
+        self.assertEqual(result["status"], "classified")
+        self.assertEqual(result["module"], "students")
+
+    def test_multilingual_classification(self) -> None:
+        result = core.classify("demo-crm", "Danh sách học viên: thêm ngày sinh")
         self.assertEqual(result["status"], "classified")
         self.assertEqual(result["module"], "students")
 
     def test_semantic_module_is_validated(self) -> None:
-        result = core.classify("demo-crm", "Bổ sung field phone", ai_module="teachers")
+        result = core.classify("demo-crm", "Add phone field", ai_module="teachers")
         self.assertEqual(result["status"], "classified")
         self.assertEqual(result["module"], "teachers")
-        unknown = core.classify("demo-crm", "Bổ sung field phone", ai_module="billing")
+        unknown = core.classify("demo-crm", "Add phone field", ai_module="billing")
         self.assertEqual(unknown["status"], "needs_clarification")
 
     def test_save_and_duplicate(self) -> None:
         kwargs = dict(
             project_id="demo-crm",
-            request_text="Danh sách học viên: thêm cột ngày sinh",
+            request_text="Student roster: add date of birth column",
             ai_module="students",
-            title="Thêm cột ngày sinh",
-            description="Hiển thị ngày sinh trong danh sách học viên.",
+            title="Add date of birth column",
+            description="Display date of birth in student roster.",
             ai_type="ui",
-            acceptance_criteria=["Hiển thị ngày sinh", "Định dạng dd/MM/yyyy"],
+            acceptance_criteria=["Display date of birth", "Format dd/MM/yyyy"],
         )
         first = core.save_requirement(**kwargs)
         second = core.save_requirement(**kwargs)
@@ -105,11 +110,11 @@ class CoreTestCase(unittest.TestCase):
     def test_search(self) -> None:
         core.save_requirement(
             "demo-crm",
-            "Danh sách học viên: thêm cột ngày sinh",
+            "Student roster: add date of birth column",
             "students",
-            title="Ngày sinh",
+            title="Date of birth",
         )
-        result = core.search_requirements("demo-crm", "ngày sinh")
+        result = core.search_requirements("demo-crm", "date of birth")
         self.assertTrue(result["results"])
 
     def test_slugify(self) -> None:
