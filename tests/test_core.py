@@ -431,6 +431,70 @@ class CoreTestCase(unittest.TestCase):
         self.assertEqual(all_res["project_id"], "demo-crm")
         self.assertGreaterEqual(len(all_res["plans"]), 1)
 
+    def test_init_governance_structure(self) -> None:
+        proj_dir = self.tmp_path / "gov-crm"
+        proj_dir.mkdir()
+        core.auto_register_project(path=proj_dir, project_id="gov-crm", name="Gov CRM")
+
+        # 1. Initialize governance
+        gov_res = core.init_governance("gov-crm")
+        self.assertEqual(gov_res["status"], "initialized")
+        gov_path = proj_dir / ".requirement-router" / "governance"
+        self.assertTrue(gov_path.is_dir())
+        br_path = gov_path / "business-rules"
+        self.assertTrue(br_path.is_dir())
+
+        # Core docs under business-rules/
+        self.assertTrue((br_path / "README.md").is_file())
+        self.assertTrue((br_path / "GOVERNANCE.md").is_file())
+        self.assertTrue((br_path / "RULE-INDEX.md").is_file())
+        self.assertTrue((br_path / "RULE-CHANGE-POLICY.md").is_file())
+        self.assertTrue((br_path / "RULE-PRIORITY.md").is_file())
+
+        # Schemas under business-rules/schemas/
+        self.assertTrue((br_path / "schemas" / "business-rule.schema.json").is_file())
+        self.assertTrue((br_path / "schemas" / "change-request.schema.json").is_file())
+        self.assertTrue((br_path / "schemas" / "impact-report.schema.json").is_file())
+
+        # Templates under business-rules/templates/
+        self.assertTrue((br_path / "templates" / "rule.template.yaml").is_file())
+        self.assertTrue((br_path / "templates" / "rule.template.md").is_file())
+        self.assertTrue((br_path / "templates" / "change.template.yaml").is_file())
+        self.assertTrue((br_path / "templates" / "impact.template.yaml").is_file())
+
+        # Changes & changelog under business-rules/
+        self.assertTrue((br_path / "changes" / "proposals").is_dir())
+        self.assertTrue((br_path / "changes" / "approved").is_dir())
+        self.assertTrue((br_path / "changes" / "rejected").is_dir())
+        self.assertTrue((br_path / "changelog" / "CHANGELOG.md").is_file())
+
+        # Rules under business-rules/rules/: core + module subfolders from modules.json
+        self.assertTrue((br_path / "rules" / "core" / "BR-CORE-001" / "rule.yaml").is_file())
+        self.assertTrue((br_path / "rules" / "students").is_dir())
+        self.assertTrue((br_path / "rules" / "teachers").is_dir())
+
+        # Scripts & AI guides per Idea.md lines 150-164
+        self.assertTrue((gov_path / "scripts" / "brg" / "validate-rules.ps1").is_file())
+        self.assertTrue((gov_path / ".ai" / "brg" / "BRG-MASTER.md").is_file())
+        self.assertTrue((gov_path / ".ai" / "brg" / "AI-WORKFLOW.md").is_file())
+        self.assertTrue((gov_path / ".ai" / "brg" / "IMPACT-ANALYSIS.md").is_file())
+        self.assertTrue((gov_path / ".ai" / "brg" / "DEVELOPMENT-CHECKLIST.md").is_file())
+
+        # 2. Status inspection
+        status_res = core.get_governance_status("gov-crm")
+        self.assertTrue(status_res["initialized"])
+        self.assertIn("students", status_res["modules"])
+        self.assertGreaterEqual(status_res["rules_count"], 1)
+
+        # 3. Idempotency test (no overwrite unless force)
+        custom_rule_file = br_path / "rules" / "students" / "BR-STU-001" / "rule.yaml"
+        custom_rule_file.parent.mkdir(parents=True, exist_ok=True)
+        custom_rule_file.write_text("id: BR-STU-001\ntitle: Custom Rule", encoding="utf-8")
+
+        second_init = core.init_governance("gov-crm", force=False)
+        self.assertEqual(second_init["status"], "already_initialized")
+        self.assertIn("Custom Rule", custom_rule_file.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

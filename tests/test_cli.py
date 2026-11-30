@@ -611,6 +611,27 @@ class CliTestCase(unittest.TestCase):
         self.assertTrue(payload2["success"])
         self.assertGreaterEqual(len(payload2["data"]["plans"]), 1)
 
+    def test_governance_cli(self) -> None:
+        self.run_cli(["register", "."], cwd=self.project_dir)
+
+        # Verify register output provides governance hint
+        rc_reg, payload_reg, _ = self.run_cli(["register", "."], cwd=self.project_dir)
+        self.assertEqual(rc_reg, 0)
+        self.assertIn("governance_hint", payload_reg["data"])
+
+        # arr governance init
+        rc1, payload1, _ = self.run_cli(["governance", "init"], cwd=self.project_dir)
+        self.assertEqual(rc1, 0)
+        self.assertTrue(payload1["success"])
+        self.assertEqual(payload1["data"]["status"], "initialized")
+        self.assertTrue((self.project_dir / ".requirement-router" / "governance" / "business-rules" / "rules" / "students").is_dir())
+
+        # arr governance status
+        rc2, payload2, _ = self.run_cli(["governance", "status"], cwd=self.project_dir)
+        self.assertEqual(rc2, 0)
+        self.assertTrue(payload2["success"])
+        self.assertTrue(payload2["data"]["initialized"])
+
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()
         existing_pp = env.get("PYTHONPATH", "")

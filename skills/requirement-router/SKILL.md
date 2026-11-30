@@ -111,6 +111,11 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules --j
   ```
 
 - `arr register . --json` automatically registers the project, creates `.requirement-router/`, scans the codebase (`arr scan`), discovers business modules, and appends them into `.requirement-router/modules.json` (`arr add-modules`) all in a single step! (Existing custom modules are never overwritten).
+- **Business Rule Governance (BRG) Suggestion:** After registering the project, check if `.requirement-router/governance/` exists. If not, suggest to the user initializing BRG structure (`arr governance init`). If the user agrees, run:
+  ```bash
+  uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init --json
+  ```
+  This creates `.requirement-router/governance/` containing `business-rules/` (with policies, schemas, templates, and domain rule directories `business-rules/rules/<module_id>/` matching each module in `modules.json`), `scripts/brg/`, and `.ai/brg/` per the BRG architecture.
 - If multiple unrelated projects exist and ambiguity remains, run `arr list-projects --json` and ask the user rather than guessing or writing to an unrelated project.
 
 ### Step 2: Inspect Registered Modules

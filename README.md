@@ -40,6 +40,11 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --module students
 # Or refresh plans for all modules across the project:
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all
+
+# 11. Initialize Business Rule Governance (BRG) in .requirement-router/governance
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init
+# Or inspect active governance rules:
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance status
 ```
 
 ---

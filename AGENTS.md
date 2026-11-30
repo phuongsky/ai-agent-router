@@ -5,7 +5,7 @@ to execute the `arr` JSON CLI (`uvx --from git+https://github.com/phuongsky/ai-a
 or `arr` directly if installed) — or use the `ai-requirement-router` MCP tools if configured.
 
 Required sequence:
-1. Resolve the active registered project (`arr list-modules --json`, or bootstrap an unregistered workspace with `arr register . --json`, which automatically scans the codebase and registers discovered modules); check `arr list-projects --json` and ask if ambiguous.
+1. Resolve the active registered project (`arr list-modules --json`, or bootstrap an unregistered workspace with `arr register . --json`, which automatically scans the codebase, registers discovered modules, and suggests initializing Business Rule Governance via `arr governance init`); check `arr list-projects --json` and ask if ambiguous.
 2. Inspect its module registry (`arr list-modules --json`) and search existing requirements (`arr search --query "..." --json`) to check for duplicates.
 3. Semantically select one primary module and optional related modules from registered module IDs.
 4. Validate classification (`arr classify --request "..." --module ... --type ... --json`, or `arr_classify`); if `status` is `needs_clarification`, ask the user instead of saving.

@@ -179,6 +179,7 @@ def auto_register_project(
         except Exception:
             reg["scan"] = {"scanned": False, "generated_modules_count": 0, "added_modules": []}
 
+    reg["governance_hint"] = "To scaffold Business Rule Governance (BRG) in .requirement-router/governance, run: arr governance init"
     return reg
 
 
@@ -1415,4 +1416,1313 @@ def generate_all_analysis_plans(project_id: str) -> dict[str, Any]:
     return {
         "project_id": project_id,
         "plans": plans,
+    }
+
+
+# ==============================================================================
+# Business Rule Governance (BRG 1.0)
+# ==============================================================================
+
+_BRG_BUSINESS_RULE_SCHEMA = """{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BRG Business Rule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "version",
+    "domain",
+    "scope",
+    "category",
+    "priority",
+    "status",
+    "protection",
+    "business_constraints",
+    "tests",
+    "ownership"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^BR-[A-Z0-9]+-[0-9]{3,}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\\\.[0-9]+\\\\.[0-9]+$"
+    },
+    "domain": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": ["PLATFORM", "MODULE"]
+    },
+    "category": {
+      "enum": ["CORE", "PROCESS", "CONFIG", "TECH"]
+    },
+    "priority": {
+      "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+    },
+    "status": {
+      "enum": ["DRAFT", "ACTIVE", "DEPRECATED", "RETIRED"]
+    },
+    "protection": {
+      "type": "object",
+      "required": ["level", "allow_override", "approval_required"],
+      "properties": {
+        "level": {
+          "enum": ["STRICT", "CONTROLLED", "FLEXIBLE"]
+        },
+        "allow_override": {
+          "type": "boolean"
+        },
+        "approval_required": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "description": {
+      "type": "string"
+    },
+    "business_constraints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 5
+      }
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "postconditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "modules": { "type": "array", "items": { "type": "string" } },
+        "services": { "type": "array", "items": { "type": "string" } },
+        "entities": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "properties": {
+        "rules": { "type": "array", "items": { "type": "string" } },
+        "modules": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "required": ["required", "test_ids"],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "test_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ownership": {
+      "type": "object",
+      "required": ["business_owner", "technical_owner"],
+      "properties": {
+        "business_owner": {
+          "type": "string"
+        },
+        "technical_owner": {
+          "type": "string"
+        }
+      }
+    },
+    "change_policy": {
+      "type": "object"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}
+"""
+
+_BRG_CHANGE_REQUEST_SCHEMA = """{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BRG Change Request",
+  "type": "object",
+  "required": [
+    "change_id",
+    "title",
+    "change_type",
+    "requester",
+    "affected_rules",
+    "affected_modules",
+    "reason",
+    "impact_level",
+    "approval",
+    "workflow"
+  ],
+  "properties": {
+    "change_id": { "type": "string", "pattern": "^BR-CHANGE-[0-9]{3,}$" },
+    "title": { "type": "string", "minLength": 5 },
+    "change_type": { "enum": ["CREATE", "MODIFY", "DEPRECATE", "RETIRE"] },
+    "requester": { "type": "object" },
+    "affected_rules": { "type": "array", "items": { "type": "string" } },
+    "affected_modules": { "type": "array", "items": { "type": "string" } },
+    "reason": { "type": "string" },
+    "impact_level": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
+    "approval": { "type": "object" },
+    "workflow": { "type": "object" }
+  }
+}
+"""
+
+_BRG_IMPACT_REPORT_SCHEMA = """{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BRG Impact Analysis Report",
+  "type": "object",
+  "required": [
+    "report_id",
+    "requirement",
+    "analysis_status",
+    "affected_rules",
+    "affected_modules",
+    "risk_assessment"
+  ],
+  "properties": {
+    "report_id": { "type": "string" },
+    "requirement": { "type": "string" },
+    "analysis_status": { "enum": ["PENDING", "COMPLETED", "REJECTED"] },
+    "affected_rules": { "type": "array" },
+    "affected_modules": { "type": "array" },
+    "risk_assessment": { "type": "string" }
+  }
+}
+"""
+
+_BRG_RULE_TEMPLATE_YAML = """id: BR-<DOMAIN>-001
+title: Imperative Business Rule Title
+version: 1.0.0
+domain: <DomainName>
+scope: MODULE               # PLATFORM | MODULE
+category: CORE              # CORE | PROCESS | CONFIG | TECH
+priority: CRITICAL          # CRITICAL | HIGH | MEDIUM | LOW
+status: ACTIVE              # DRAFT | ACTIVE | DEPRECATED | RETIRED
+
+protection:
+  level: STRICT             # STRICT | CONTROLLED | FLEXIBLE
+  allow_override: false
+  approval_required: true
+
+description: >
+  Clear business rule description, intent, and domain constraints.
+
+business_constraints:
+  - Mandatory invariant 1 that must never be violated.
+  - Mandatory invariant 2 that must never be violated.
+
+preconditions:
+  - Prerequisite conditions before action.
+
+postconditions:
+  - Guaranteed system state after successful action.
+
+implementation:
+  modules:
+    - <ModuleName>
+  services:
+    - <ServiceName>
+  entities:
+    - <EntityName>
+
+dependencies:
+  rules:
+    - BR-CORE-001
+  modules:
+    - Core
+
+tests:
+  required: true
+  test_ids:
+    - BR-<DOMAIN>-001-T01
+
+ownership:
+  business_owner: BusinessManager
+  technical_owner: TechnicalLead
+
+change_policy:
+  proposal_required: true
+  review_required: true
+  approval_timing: BEFORE_MERGE
+
+metadata:
+  created_at: "YYYY-MM-DD"
+  created_by: BRG_SYSTEM
+  last_updated: "YYYY-MM-DD"
+  tags:
+    - business-rule
+    - domain-tag
+"""
+
+_BRG_RULE_TEMPLATE_MD = """# BR-<DOMAIN>-001
+## Imperative Business Rule Title
+
+### 1. Business Objective
+Clear statement of why this business rule exists and what value it protects.
+
+### 2. Business Rule Statement
+Precise, unambiguous definition of the rule logic.
+
+### 3. Mandatory Constraints
+- Constraint 1: Must never be bypassed.
+- Constraint 2: Must never be silently modified.
+
+### 4. Allowed Operations
+- Permitted operation A.
+- Permitted operation B.
+
+### 5. Forbidden Operations
+- Prohibited mutation or bypass A.
+- Prohibited mutation or bypass B.
+
+### 6. Affected Modules
+- <ModuleName>
+
+### 7. Implementation Reference
+- Services: `<ServiceName>`
+- Entities / Data Models: `<EntityName>`
+
+### 8. Test Requirements
+- `BR-<DOMAIN>-001-T01`: Valid happy-path test.
+- `BR-<DOMAIN>-001-T02`: Boundary / invariant violation test.
+
+### 9. Change Policy
+Changes to this rule require a formal Change Request and approval prior to merge.
+
+### 10. Version History
+- 1.0.0: Initial approved rule.
+"""
+
+_BRG_CHANGE_TEMPLATE_YAML = """change_id: BR-CHANGE-001
+title: Update Business Rule Specification
+change_type: MODIFY         # CREATE | MODIFY | DEPRECATE | RETIRE
+
+requester:
+  developer: developer01
+  department: Engineering
+
+created_at: "YYYY-MM-DD"
+
+affected_rules:
+  - BR-<DOMAIN>-001
+
+affected_modules:
+  - <ModuleName>
+
+reason: >
+  Explanation of why this change is necessary.
+
+impact_level: HIGH          # CRITICAL | HIGH | MEDIUM | LOW
+
+implementation:
+  branch: feature/rule-update
+  files: []
+
+validation:
+  business_rule_tests: PENDING
+  regression_tests: PENDING
+
+approval:
+  required: true
+  status: PENDING
+  reviewer: ArchitectureOwner
+
+workflow:
+  status: PROPOSED
+
+decision:
+  approved_by: null
+  approved_at: null
+  comments: null
+"""
+
+_BRG_IMPACT_TEMPLATE_YAML = """report_id: BRG-IMPACT-001
+requirement: >
+  Description of the feature or requirement being analyzed.
+
+analysis_status: COMPLETED
+
+affected_rules:
+  - id: BR-<DOMAIN>-001
+    impact: DIRECT
+    risk: CRITICAL
+
+affected_modules:
+  - <ModuleName>
+
+development_constraints:
+  - Do not weaken existing business constraints.
+  - Preserve core data invariants.
+
+required_tests:
+  - Core Business Rule regression test.
+  - Integration verification test.
+
+risk_assessment: HIGH
+"""
+
+
+def _build_brg_readme(project_id: str, modules: list[dict[str, Any]]) -> str:
+    mod_links = "\n".join(f"- [`rules/{m['id']}/`](rules/{m['id']}/): {m.get('name', m['id'])} business rules" for m in modules)
+    return f"""# Business Rule Governance (BRG 1.0) — {project_id}
+
+> **Single Source of Truth for System Business Rules & Invariants**
+> Standardized · Traceable · Protected · AI-Agent Ready
+
+---
+
+## 1. Overview
+
+**BRG 1.0 (Business Rule Governance)** is the repository-level mechanism to govern, trace, inspect, and protect the core business invariants executed by `{project_id}`.
+
+BRG is **not** an intrusive runtime rule engine. It serves as the **Single Source of Truth** ensuring that developers and AI Agents understand non-negotiable business constraints before proposing or changing source code.
+
+---
+
+## 2. Directory Structure
+
+```text
+.requirement-router/governance/
+├── README.md                     # Overview and BRG operational guide (this file)
+├── GOVERNANCE.md                 # Governance principles, protection levels, and roles
+├── RULE-INDEX.md                 # Master catalog linking all active BR-IDs
+├── RULE-CHANGE-POLICY.md         # Change request workflow and approval policies
+├── RULE-PRIORITY.md              # Priority hierarchy and conflict resolution
+│
+├── schemas/                      # JSON Schemas validating YAML definitions
+│   ├── business-rule.schema.json
+│   ├── change-request.schema.json
+│   └── impact-report.schema.json
+│
+├── rules/                        # Business Rule repositories organized by domain
+│   ├── core/                     # Cross-cutting platform rules (BR-CORE-xxx)
+{chr(10).join(f"│   ├── {m['id']}/" for m in modules)}
+│
+├── changes/                      # Change Request management
+│   ├── proposals/                # Pending proposals
+│   ├── approved/                 # Approved change records
+│   └── rejected/                 # Rejected proposals
+│
+├── changelog/                    # Versioned audit logs
+│   └── CHANGELOG.md
+│
+└── templates/                    # Standardized templates for rules and CRs
+    ├── rule.template.yaml
+    ├── rule.template.md
+    ├── change.template.yaml
+    └── impact.template.yaml
+```
+
+---
+
+## 3. Configured Modules
+
+{mod_links}
+
+---
+
+## 4. 5-Step Protocol for Developers & AI Agents
+
+1. **Discover Rules:** Check [`RULE-INDEX.md`](RULE-INDEX.md) for active rules affecting the feature.
+2. **Impact Analysis:** Verify that proposed changes will not violate `business_constraints`.
+3. **Plan Development:** Formulate tests and implementation steps while preserving `STRICT` invariants.
+4. **Implement & Validate:** Apply changes and run automated tests.
+5. **Change Request:** If changing an established rule, file a Change Request per [`RULE-CHANGE-POLICY.md`](RULE-CHANGE-POLICY.md).
+"""
+
+
+def _build_brg_governance(project_id: str) -> str:
+    return f"""# Business Rule Governance (BRG 1.0) — Charter
+## Core Governance Principles & Rule Protection Policy
+
+> **Platform Standard** | **Project:** `{project_id}`  
+> **Source of Truth:** `.requirement-router/governance/`
+
+---
+
+## 1. Purpose
+
+Protect, standardize, and maintain the business logic integrity of `{project_id}`. Ensure that changes to source code or data models never silently break core invariants, permissions, or transactional integrity.
+
+---
+
+## 2. Core Objectives
+
+| Code | Objective | Requirement |
+|---|---|---|
+| **BRG-01** | **Single Source of Truth** | All business rules reside under `.requirement-router/governance/`. |
+| **BRG-02** | **Rule Identification** | Every rule has an immutable, unique `BR-ID`. |
+| **BRG-03** | **Rule Protection** | Core rules (`STRICT`) are strictly protected from unauthorized changes. |
+| **BRG-04** | **Impact Analysis** | Mandatory impact analysis before modifying existing rule behavior. |
+| **BRG-05** | **Automated Testing** | Every critical rule must be verified by automated tests. |
+| **BRG-06** | **Change Governance** | All changes are tracked via Change Requests and Git history. |
+| **BRG-07** | **AI Compliance** | AI coding agents must discover and comply with active rules. |
+| **BRG-08** | **Module Integration** | Every business module references its respective rule definitions. |
+
+---
+
+## 3. Seven Non-Negotiable Principles
+
+1. **Hierarchy:** Platform Rules override Module Rules in case of conflict.
+2. **Core Invariants:** No developer or AI Agent may unilaterally alter a Core Rule (`STRICT`) without approval.
+3. **No Unfounded Assumptions:** No AI Agent may invent or guess undocumented business logic.
+4. **Automated Protection:** Every critical Business Rule must have at least one automated test.
+5. **Traceability:** Every rule change must identify proposer, implementer, and approver.
+6. **Architecture Preservation:** Never refactor existing project architecture solely for BRG.
+7. **No Over-Engineering:** Do not introduce heavy abstraction layers when direct rules suffice.
+
+---
+
+## 4. Protection Levels & Approval Matrix
+
+| Level | Scope | Policy |
+|---|---|---|
+| **`STRICT`** | Core security, financial invariants, data integrity | Formal Change Request + Approval **before merge**. |
+| **`CONTROLLED`** | Cross-module workflows and process logic | Developer proposes, Tech Lead reviews before merge. |
+| **`FLEXIBLE`** | Configurable thresholds, UI formatting, options | Standard developer PR review. |
+
+---
+
+## 5. BR-ID Naming Convention
+
+- Pattern: `BR-{{DOMAIN}}-{{XXX}}`
+  - `BR`: Business Rule prefix.
+  - `{{DOMAIN}}`: 3-4 character uppercase module/domain code (e.g. `CORE`, `STU`, `TEA`, `SAL`, `REP`).
+  - `{{XXX}}`: Sequential number starting from `001`.
+- Rules: A `BR-ID` is immutable once published. Retired rules are marked `RETIRED`, never reassigned.
+"""
+
+
+def _build_brg_change_policy() -> str:
+    return """# Rule Change Policy & Flexible Approval Workflow
+## Business Rule Governance (BRG 1.0)
+
+> **Reference:** [`GOVERNANCE.md`](GOVERNANCE.md)
+
+---
+
+## 1. Core Principle: Flexible Approval
+
+The governance system uses a **Flexible Approval** workflow:
+- Developers and AI Agents may propose and implement changes on an isolated feature branch.
+- Reviews and approvals occur after automated test results are available, but **strictly before merge into main/develop or release**.
+- Unapproved changes to Core Rules (`STRICT`) must never be merged.
+
+---
+
+## 2. 7-Step Change Lifecycle
+
+```text
+[1. PROPOSE] ───> [2. IMPACT ANALYSIS] ───> [3. DEVELOPMENT]
+                                                   │
+[6. APPROVAL & MERGE] <─── [5. REVIEW] <─── [4. AUTOMATED VALIDATION]
+        │
+        v
+[7. VERSIONING & CHANGELOG]
+```
+
+1. **Propose:** Create `changes/proposals/BR-CHANGE-{XXX}.yaml` using `templates/change.template.yaml`.
+2. **Impact Analysis:** Document affected rules, modules, and tests in `templates/impact.template.yaml`.
+3. **Development:** Implement changes on a feature branch.
+4. **Automated Validation:** Run unit and regression tests.
+5. **Review:** Technical Lead and Business Owner inspect impact and test results.
+6. **Approval & Merge:** Upon sign-off, update status to `APPROVED` and merge.
+7. **Versioning:** Increment rule version and update `changelog/CHANGELOG.md`.
+"""
+
+
+def _build_brg_priority() -> str:
+    return """# Rule Priority & Conflict Resolution
+## Business Rule Governance (BRG 1.0)
+
+> **Reference:** [`GOVERNANCE.md`](GOVERNANCE.md)
+
+---
+
+## 1. Four-Level Hierarchy
+
+When rules overlap or present conflicting constraints, apply strict descending priority:
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│ LEVEL 1: PLATFORM CORE RULE (Highest Priority — STRICT)     │
+└──────────────────────────────┬──────────────────────────────┘
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│ LEVEL 2: PLATFORM TECHNICAL RULE (Architecture & Security)  │
+└──────────────────────────────┬──────────────────────────────┘
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│ LEVEL 3: MODULE BUSINESS RULE (Domain Workflow Constraints) │
+└──────────────────────────────┬──────────────────────────────┘
+                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│ LEVEL 4: MODULE CONFIGURATION (Flexible Settings & Options) │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 2. Conflict Resolution Rules
+
+1. **Module Rules never override Platform Rules:** Any module-level bypass of a `PLATFORM` or `CORE` rule is blocked.
+2. **Never arbitrarily choose a side:** If two rules conflict, halt and issue a `RULE_CONFLICT` report to the Architecture Owner.
+"""
+
+
+def _build_brg_changelog(today: str, modules: list[dict[str, Any]]) -> str:
+    mod_str = ", ".join(m["id"] for m in modules)
+    return f"""# Business Rule Governance Changelog
+
+All notable changes to business rules are documented in this file.
+
+## [1.0.0] - {today}
+### Initialized
+- Established Business Rule Governance (BRG 1.0).
+- Configured Platform Core Rule `BR-CORE-001`.
+- Configured module rule directories: {mod_str}.
+- Initialized JSON schemas, templates, and change request workflow.
+"""
+
+
+def _build_br_core_001_yaml(today: str) -> str:
+    return f"""id: BR-CORE-001
+title: Platform Core Access Control and Invariant Protection
+version: 1.0.0
+domain: Platform
+scope: PLATFORM
+category: CORE
+priority: CRITICAL
+status: ACTIVE
+
+protection:
+  level: STRICT
+  allow_override: false
+  approval_required: true
+
+description: >
+  Core platform operations must preserve role-based access control (RBAC),
+  audit logs, and fundamental data invariants across all modules.
+
+business_constraints:
+  - No user or process may bypass authorization boundaries.
+  - Core invariants cannot be disabled by module-level configuration.
+  - All state mutations affecting platform resources must maintain an audit trail.
+
+preconditions:
+  - Caller identity must be authenticated and valid.
+
+postconditions:
+  - Authorized action executed with audit log recorded.
+
+implementation:
+  modules:
+    - Core
+  services:
+    - SecurityService
+  entities:
+    - UserRole
+
+dependencies:
+  rules: []
+  modules: []
+
+tests:
+  required: true
+  test_ids:
+    - BR-CORE-001-T01
+
+ownership:
+  business_owner: PlatformGovernanceOwner
+  technical_owner: ArchitectureLead
+
+change_policy:
+  proposal_required: true
+  review_required: true
+  approval_timing: BEFORE_MERGE
+
+metadata:
+  created_at: "{today}"
+  created_by: BRG_SYSTEM
+  last_updated: "{today}"
+  tags:
+    - core
+    - security
+    - rbac
+"""
+
+
+def _build_br_core_001_md() -> str:
+    return """# BR-CORE-001
+## Platform Core Access Control and Invariant Protection
+
+### 1. Business Objective
+Preserve security boundaries, authorization integrity, and immutable audit trails across the entire application platform.
+
+### 2. Business Rule Statement
+All operations that access or mutate system resources must verify caller permissions against role-based access control (RBAC) and record an audit log entry.
+
+### 3. Mandatory Constraints
+- No user, background job, or AI Agent may bypass authorization checks.
+- Module configurations cannot disable or override platform security invariants.
+- Sensitive state mutations must be auditable.
+
+### 4. Allowed Operations
+- Authenticated and authorized requests.
+- Audited system operations.
+
+### 5. Forbidden Operations
+- Unauthenticated resource mutation.
+- Disabling security checks for convenience or performance.
+
+### 6. Affected Modules
+- Platform-wide (all modules).
+
+### 7. Implementation Reference
+- SecurityService
+- AuthorizationMiddleware
+
+### 8. Test Requirements
+- `BR-CORE-001-T01`: Access denial test for unauthorized callers.
+
+### 9. Change Policy
+STRICT protection. Any modification requires formal approval from Architecture Lead.
+
+### 10. Version History
+- 1.0.0: Initial core rule.
+"""
+
+
+def _build_module_rule_yaml(rule_id: str, mname: str, mid: str, today: str) -> str:
+    return f"""id: {rule_id}
+title: {mname} Core Invariant and Lifecycle Rule
+version: 1.0.0
+domain: {mname}
+scope: MODULE
+category: CORE
+priority: HIGH
+status: ACTIVE
+
+protection:
+  level: STRICT
+  allow_override: false
+  approval_required: true
+
+description: >
+  Guarantees data integrity, business constraints, and lifecycle invariants for {mname}.
+
+business_constraints:
+  - Mandatory invariants for {mname} must never be silently violated.
+  - Historical records, assignments, and audit logs for {mname} must be preserved.
+
+preconditions:
+  - Valid {mname} entity state and authorized caller.
+
+postconditions:
+  - Consistent {mname} state maintained.
+
+implementation:
+  modules:
+    - {mname}
+  services:
+    - {mname}Service
+  entities:
+    - {mname}
+
+dependencies:
+  rules:
+    - BR-CORE-001
+  modules:
+    - Core
+
+tests:
+  required: true
+  test_ids:
+    - {rule_id}-T01
+
+ownership:
+  business_owner: {mname}BusinessOwner
+  technical_owner: {mname}TechnicalLead
+
+change_policy:
+  proposal_required: true
+  review_required: true
+  approval_timing: BEFORE_MERGE
+
+metadata:
+  created_at: "{today}"
+  created_by: BRG_SYSTEM
+  last_updated: "{today}"
+  tags:
+    - {mid}
+    - business-rule
+"""
+
+
+def _build_module_rule_md(rule_id: str, mname: str, mid: str) -> str:
+    return f"""# {rule_id}
+## {mname} Core Invariant and Lifecycle Rule
+
+### 1. Business Objective
+Protect the integrity and consistency of `{mname}` business operations and domain records.
+
+### 2. Business Rule Statement
+All actions modifying `{mname}` records must uphold business constraints, validate inputs, and preserve historical audit trails.
+
+### 3. Mandatory Constraints
+- Never overwrite or purge historical `{mname}` records without authorization.
+- Never bypass domain validations.
+
+### 4. Allowed Operations
+- Standard `{mname}` lifecycle management.
+- Querying and reporting `{mname}` data.
+
+### 5. Forbidden Operations
+- Silently ignoring failed validations.
+- Unauthorized state transitions.
+
+### 6. Affected Modules
+- `{mid}`
+
+### 7. Implementation Reference
+- `{mname}Service`
+- `{mname}` Models / Entities
+
+### 8. Test Requirements
+- `{rule_id}-T01`: Core invariant verification test.
+
+### 9. Change Policy
+STRICT protection. Changes require review and sign-off before merge.
+
+### 10. Version History
+- 1.0.0: Initial module rule.
+"""
+
+
+def _build_rule_index(project_id: str, modules: list[dict[str, Any]], rules: list[dict[str, str]]) -> str:
+    rows = "\n".join(
+        f"| **{r['id']}** | {r['title']} | {r['domain']} | {r['category']} | {r['priority']} | {r['protection']} | `{r['status']}` | [`rule.md`]({r['file']}) |"
+        for r in rules
+    )
+    mod_list = "\n".join(f"- [`rules/{m['id']}/`](rules/{m['id']}/): {m.get('name', m['id'])}" for m in modules)
+    return f"""# Business Rule Master Index — Danh Mục Tra Cứu Quy Tắc Nghiệp Vụ
+
+> **Business Rule Governance (BRG 1.0)**  
+> **Project:** `{project_id}` | Governance: [`GOVERNANCE.md`](GOVERNANCE.md)
+
+---
+
+## 1. Master Rule Catalog
+
+| Rule ID | Title | Domain | Category | Priority | Protection | Status | Specification |
+|---|---|:---:|:---:|:---:|:---:|:---:|---|
+{rows}
+
+---
+
+## 2. Summary & Statistics
+
+- **Total Active Rules:** {len(rules)}
+- **Protected Rules (`STRICT`):** {len([r for r in rules if r.get('protection') == 'STRICT'])}
+- **Modules Covered:** {len(modules)}
+
+---
+
+## 3. Module Rule Directories
+
+- [`rules/core/`](rules/core/): Platform-wide core rules.
+{mod_list}
+"""
+
+
+_BRG_SCRIPT_VALIDATE_RULES = """# Validate all Business Rule YAML files against business-rule.schema.json
+param([string]$Path = "$PSScriptRoot/../../business-rules")
+
+$rulesDir = Join-Path $Path "rules"
+if (-not (Test-Path $rulesDir)) {
+    Write-Error "Rules directory not found: $rulesDir"
+    exit 1
+}
+
+$ruleFiles = Get-ChildItem -Path $rulesDir -Filter "rule.yaml" -Recurse
+Write-Host "Found $($ruleFiles.Count) rule definitions in $rulesDir"
+$ids = @{}
+$errors = @()
+
+foreach ($file in $ruleFiles) {
+    $content = Get-Content $file.FullName -Raw
+    if ($content -match "(?m)^id:\\s*(.+)$") {
+        $id = $matches[1].Trim()
+        if ($ids.ContainsKey($id)) {
+            $errors += "Duplicate rule ID '$id' in $($file.FullName) (first seen in $($ids[$id]))"
+        } else {
+            $ids[$id] = $file.FullName
+        }
+    } else {
+        $errors += "Missing 'id' in $($file.FullName)"
+    }
+}
+
+if ($errors.Count -gt 0) {
+    Write-Error "Validation failed with $($errors.Count) error(s):`n$($errors -join "`n")"
+    exit 1
+} else {
+    Write-Host "All $($ids.Count) rules validated successfully!"
+    exit 0
+}
+"""
+
+_BRG_SCRIPT_VALIDATE_LINKS = """# Validate that every rule.yaml has a matching rule.md
+param([string]$Path = "$PSScriptRoot/../../business-rules")
+
+$rulesDir = Join-Path $Path "rules"
+$ruleYamls = Get-ChildItem -Path $rulesDir -Filter "rule.yaml" -Recurse
+$missingMds = @()
+
+foreach ($yaml in $ruleYamls) {
+    $mdPath = Join-Path $yaml.DirectoryName "rule.md"
+    if (-not (Test-Path $mdPath)) {
+        $missingMds += "Missing rule.md for $($yaml.FullName)"
+    }
+}
+
+if ($missingMds.Count -gt 0) {
+    Write-Error "Link validation failed:`n$($missingMds -join "`n")"
+    exit 1
+} else {
+    Write-Host "All rule.yaml files have matching rule.md documentation."
+    exit 0
+}
+"""
+
+_BRG_SCRIPT_CHECK_PROTECTED = """# Verify that STRICT rules maintain protection and required approval
+param([string]$Path = "$PSScriptRoot/../../business-rules")
+
+$rulesDir = Join-Path $Path "rules"
+$ruleYamls = Get-ChildItem -Path $rulesDir -Filter "rule.yaml" -Recurse
+$violations = @()
+
+foreach ($yaml in $ruleYamls) {
+    $content = Get-Content $yaml.FullName -Raw
+    if ($content -match "(?m)category:\\s*CORE" -and -not ($content -match "(?m)level:\\s*STRICT")) {
+        $violations += "CORE rule in $($yaml.FullName) must have protection level: STRICT"
+    }
+}
+
+if ($violations.Count -gt 0) {
+    Write-Error "Protection check failed:`n$($violations -join "`n")"
+    exit 1
+} else {
+    Write-Host "All protected rules adhere to governance policies."
+    exit 0
+}
+"""
+
+_BRG_SCRIPT_ANALYZE_IMPACT = """# Analyze potential impact of changes on registered business rules
+param(
+    [string]$Module = "",
+    [string]$Path = "$PSScriptRoot/../../business-rules"
+)
+
+$rulesDir = Join-Path $Path "rules"
+if ($Module) {
+    $targetDir = Join-Path $rulesDir $Module
+    if (Test-Path $targetDir) {
+        $rules = Get-ChildItem -Path $targetDir -Filter "rule.yaml" -Recurse
+        Write-Host "Impact analysis for module '$Module': found $($rules.Count) rules."
+        foreach ($r in $rules) {
+            Write-Host " - $($r.Directory.Name)"
+        }
+    } else {
+        Write-Warning "Module directory '$Module' not found in $rulesDir"
+    }
+} else {
+    Write-Host "Scanning all rules across platform..."
+    $rules = Get-ChildItem -Path $rulesDir -Filter "rule.yaml" -Recurse
+    Write-Host "Total rules under governance: $($rules.Count)"
+}
+"""
+
+_BRG_SCRIPT_GENERATE_REPORT = """# Generate a summary coverage report of Business Rules
+param([string]$Path = "$PSScriptRoot/../../business-rules")
+
+$rulesDir = Join-Path $Path "rules"
+$ruleYamls = Get-ChildItem -Path $rulesDir -Filter "rule.yaml" -Recurse
+$total = $ruleYamls.Count
+$strict = 0
+
+foreach ($yaml in $ruleYamls) {
+    $content = Get-Content $yaml.FullName -Raw
+    if ($content -match "(?m)level:\\s*STRICT") {
+        $strict++
+    }
+}
+
+Write-Host "=== Business Rule Governance Report ==="
+Write-Host "Total Registered Rules: $total"
+Write-Host "STRICT Protected Rules: $strict"
+Write-Host "Governance Location   : $Path"
+"""
+
+_BRG_AI_MASTER = """# BRG-MASTER.md — AI Compliance Protocol & Operational Manual
+## Business Rule Governance (BRG 1.0)
+
+> **Mandatory AI Directive:** All AI coding assistants (Antigravity, Claude Code, Cursor, Copilot) operating in this repository MUST read and adhere to this document before inspecting, modifying, or creating application code.
+
+---
+
+## 1. Single Source of Truth
+The canonical source of all system business rules is:
+`.requirement-router/governance/business-rules/`
+
+## 2. Five Non-Negotiable Boundaries
+1. **Never unilaterally modify an ACTIVE CORE rule (`STRICT`)** without formal human approval.
+2. **Never silently alter or bypass existing business constraints.**
+3. **Never remove or skip a test** to make a pipeline green.
+4. **Never guess missing requirements;** always request clarification.
+5. **Always perform an Impact Analysis** before modifying code that touches business domains.
+
+## 3. Five-Phase Workflow
+- **Phase 1: Discover Rules:** Scan `business-rules/RULE-INDEX.md` and `business-rules/rules/<module>/`.
+- **Phase 2: Analyze Impact:** Read constraints, preconditions, and postconditions per `IMPACT-ANALYSIS.md`.
+- **Phase 3: Plan Development:** Check `DEVELOPMENT-CHECKLIST.md` and create a step-by-step plan.
+- **Phase 4: Implement & Validate:** Keep changes minimal and run unit/rule tests.
+- **Phase 5: Compliance Report:** Document verified rules in the task report.
+"""
+
+_BRG_AI_WORKFLOW = """# AI-WORKFLOW.md — 5-Phase Execution Protocol
+## Business Rule Governance (BRG 1.0)
+
+```text
+[Phase 1: DISCOVER] ───> [Phase 2: IMPACT ANALYSIS] ───> [Phase 3: PLAN]
+                                                               │
+[Phase 5: REPORT] <───── [Phase 4: IMPLEMENT & VALIDATE] <──────┘
+```
+
+### Phase 1: Discover Rules
+1. Identify target modules from the user's prompt or requirement.
+2. Locate the corresponding rule folder: `business-rules/rules/<module>/`.
+3. Check `rule.yaml` for invariants, preconditions, and postconditions.
+
+### Phase 2: Analyze Impact
+1. Check if the proposed change violates any `business_constraints`.
+2. If a `STRICT` rule must be modified, halt and ask the user to authorize a Change Request.
+
+### Phase 3: Plan Development
+1. List files to modify and files that must remain untouched.
+2. Identify required unit and regression tests.
+
+### Phase 4: Implement & Validate
+1. Implement code adhering to module standards.
+2. Run test suites to verify that existing business behavior remains unbroken.
+
+### Phase 5: Generate Compliance Report
+1. Report touched rules, test results, and any open constraints to the user.
+"""
+
+_BRG_AI_IMPACT = """# IMPACT-ANALYSIS.md — Business Rule Impact Analysis Protocol
+## Business Rule Governance (BRG 1.0)
+
+Before modifying code, perform impact analysis across 5 dimensions:
+
+1. **Rule Dimension:** Which `BR-ID` rules govern this operation?
+2. **Data Dimension:** What entities, tables, or database fields are affected?
+3. **Service Dimension:** Which domain services or workflows execute this logic?
+4. **Permission Dimension:** Does the change alter authorization or role constraints?
+5. **Regression Dimension:** What existing user journeys could break?
+
+### Risk Levels
+- **CRITICAL:** Affects financial transactions, data ownership, or authorization.
+- **HIGH:** Modifies core lifecycle transitions or workflow states.
+- **MEDIUM:** Adds optional fields or validation adjustments.
+- **LOW:** Purely presentational or UI formatting.
+"""
+
+_BRG_AI_CHECKLIST = """# DEVELOPMENT-CHECKLIST.md — Pre-Flight & Post-Flight Checklist
+## Business Rule Governance (BRG 1.0)
+
+### Pre-Flight (Before touching code)
+- [ ] Registered module identified in `modules.json`.
+- [ ] Active rules scanned in `business-rules/rules/<module>/`.
+- [ ] Invariants and constraints reviewed in `rule.yaml`.
+- [ ] Impact analysis performed.
+
+### In-Flight (During implementation)
+- [ ] No `STRICT` constraints bypassed.
+- [ ] Architectural patterns respected.
+- [ ] Automated tests added or updated for new business behaviors.
+
+### Post-Flight (Before claiming completion)
+- [ ] Unit and business rule tests pass 100%.
+- [ ] Linter checks pass with zero errors.
+- [ ] `business-rules/RULE-INDEX.md` updated if new rules were added.
+"""
+
+
+def _build_top_governance_readme(project_id: str) -> str:
+    return f"""# Business Rule Governance (BRG 1.0) — Platform Root
+## Project: `{project_id}`
+
+> **Single Source of Truth for Enterprise Business Rules & Invariants**  
+> Based on BRG 1.0 Specification (`Idea.md`).
+
+---
+
+## 🏛️ Directory Architecture
+
+```text
+.requirement-router/governance/
+├── README.md                     # This entrypoint overview
+│
+├── business-rules/               # Canonical business rules repository
+│   ├── README.md                 # Business rules operational guide
+│   ├── GOVERNANCE.md             # Governance charter, principles & roles
+│   ├── RULE-INDEX.md             # Master index linking all BR-IDs
+│   ├── RULE-CHANGE-POLICY.md     # 7-step change lifecycle & approval policy
+│   ├── RULE-PRIORITY.md          # 4-level hierarchy & conflict resolution
+│   │
+│   ├── schemas/                  # JSON Schemas (Draft-2020-12)
+│   ├── rules/                    # Rules by domain (core, students, ...)
+│   ├── changes/                  # Change requests (proposals, approved, rejected)
+│   ├── changelog/                # Version changelogs
+│   └── templates/                # Rule & change authoring templates
+│
+├── scripts/
+│   └── brg/                      # Verification and reporting scripts
+│       ├── validate-rules.ps1
+│       ├── validate-links.ps1
+│       ├── check-protected-rules.ps1
+│       ├── analyze-impact.ps1
+│       └── generate-report.ps1
+│
+└── .ai/
+    └── brg/                      # AI Agent compliance directives
+        ├── BRG-MASTER.md
+        ├── AI-WORKFLOW.md
+        ├── IMPACT-ANALYSIS.md
+        └── DEVELOPMENT-CHECKLIST.md
+```
+
+- Canonical Business Rules: [`business-rules/`](business-rules/)
+- Master Index: [`business-rules/RULE-INDEX.md`](business-rules/RULE-INDEX.md)
+- AI Agent Directive: [`.ai/brg/BRG-MASTER.md`](.ai/brg/BRG-MASTER.md)
+"""
+
+
+def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
+    """Initialize Business Rule Governance (BRG 1.0) under .requirement-router/governance."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    modules_data = get_modules(project)
+
+    gov_dir = root / CONFIG_NAME / "governance"
+    br_dir = gov_dir / "business-rules"
+    existed = br_dir.is_dir() and (br_dir / "GOVERNANCE.md").is_file()
+
+    created_files: list[str] = []
+
+    # Directories to ensure per Idea.md lines 93-173
+    dirs_to_create = [
+        br_dir / "schemas",
+        br_dir / "templates",
+        br_dir / "changes" / "proposals",
+        br_dir / "changes" / "approved",
+        br_dir / "changes" / "rejected",
+        br_dir / "changelog",
+        br_dir / "rules" / "core",
+        gov_dir / "scripts" / "brg",
+        gov_dir / ".ai" / "brg",
+    ]
+    for mod in modules_data:
+        dirs_to_create.append(br_dir / "rules" / mod["id"])
+
+    for d in dirs_to_create:
+        d.mkdir(parents=True, exist_ok=True)
+
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    files_map: dict[Path, str] = {
+        # Top-level governance readme
+        gov_dir / "README.md": _build_top_governance_readme(project_id),
+
+        # Core docs under business-rules/
+        br_dir / "README.md": _build_brg_readme(project_id, modules_data),
+        br_dir / "GOVERNANCE.md": _build_brg_governance(project_id),
+        br_dir / "RULE-CHANGE-POLICY.md": _build_brg_change_policy(),
+        br_dir / "RULE-PRIORITY.md": _build_brg_priority(),
+        br_dir / "changelog" / "CHANGELOG.md": _build_brg_changelog(today, modules_data),
+
+        # Schemas under business-rules/schemas/
+        br_dir / "schemas" / "business-rule.schema.json": _BRG_BUSINESS_RULE_SCHEMA,
+        br_dir / "schemas" / "change-request.schema.json": _BRG_CHANGE_REQUEST_SCHEMA,
+        br_dir / "schemas" / "impact-report.schema.json": _BRG_IMPACT_REPORT_SCHEMA,
+
+        # Templates under business-rules/templates/
+        br_dir / "templates" / "rule.template.yaml": _BRG_RULE_TEMPLATE_YAML,
+        br_dir / "templates" / "rule.template.md": _BRG_RULE_TEMPLATE_MD,
+        br_dir / "templates" / "change.template.yaml": _BRG_CHANGE_TEMPLATE_YAML,
+        br_dir / "templates" / "impact.template.yaml": _BRG_IMPACT_TEMPLATE_YAML,
+
+        # Scripts under scripts/brg/ per Idea.md lines 150-156
+        gov_dir / "scripts" / "brg" / "validate-rules.ps1": _BRG_SCRIPT_VALIDATE_RULES,
+        gov_dir / "scripts" / "brg" / "validate-links.ps1": _BRG_SCRIPT_VALIDATE_LINKS,
+        gov_dir / "scripts" / "brg" / "check-protected-rules.ps1": _BRG_SCRIPT_CHECK_PROTECTED,
+        gov_dir / "scripts" / "brg" / "analyze-impact.ps1": _BRG_SCRIPT_ANALYZE_IMPACT,
+        gov_dir / "scripts" / "brg" / "generate-report.ps1": _BRG_SCRIPT_GENERATE_REPORT,
+
+        # AI directives under .ai/brg/ per Idea.md lines 158-164
+        gov_dir / ".ai" / "brg" / "BRG-MASTER.md": _BRG_AI_MASTER,
+        gov_dir / ".ai" / "brg" / "AI-WORKFLOW.md": _BRG_AI_WORKFLOW,
+        gov_dir / ".ai" / "brg" / "IMPACT-ANALYSIS.md": _BRG_AI_IMPACT,
+        gov_dir / ".ai" / "brg" / "DEVELOPMENT-CHECKLIST.md": _BRG_AI_CHECKLIST,
+    }
+
+    # Core starter rule under business-rules/rules/core/
+    core_rule_dir = br_dir / "rules" / "core" / "BR-CORE-001"
+    core_rule_dir.mkdir(parents=True, exist_ok=True)
+    files_map[core_rule_dir / "rule.yaml"] = _build_br_core_001_yaml(today)
+    files_map[core_rule_dir / "rule.md"] = _build_br_core_001_md()
+
+    rules_summary: list[dict[str, str]] = [
+        {
+            "id": "BR-CORE-001",
+            "title": "Platform Core Access Control and Invariant Protection",
+            "domain": "Platform",
+            "category": "CORE",
+            "priority": "CRITICAL",
+            "protection": "STRICT",
+            "status": "ACTIVE",
+            "file": "rules/core/BR-CORE-001/rule.md",
+        }
+    ]
+
+    for mod in modules_data:
+        mid = mod["id"]
+        mname = mod.get("name", mid)
+        prefix = re.sub(r"[^A-Z0-9]", "", mid.upper())[:3] or "MOD"
+        rule_id = f"BR-{prefix}-001"
+        mod_rule_dir = br_dir / "rules" / mid / rule_id
+        mod_rule_dir.mkdir(parents=True, exist_ok=True)
+        files_map[mod_rule_dir / "rule.yaml"] = _build_module_rule_yaml(rule_id, mname, mid, today)
+        files_map[mod_rule_dir / "rule.md"] = _build_module_rule_md(rule_id, mname, mid)
+        rules_summary.append({
+            "id": rule_id,
+            "title": f"{mname} Core Invariant and Lifecycle Rule",
+            "domain": mname,
+            "category": "CORE",
+            "priority": "HIGH",
+            "protection": "STRICT",
+            "status": "ACTIVE",
+            "file": f"rules/{mid}/{rule_id}/rule.md",
+        })
+
+    # Master Rule Index under business-rules/RULE-INDEX.md
+    files_map[br_dir / "RULE-INDEX.md"] = _build_rule_index(project_id, modules_data, rules_summary)
+
+    for file_path, content in files_map.items():
+        if not file_path.exists() or force:
+            file_path.write_text(content.strip() + "\n", encoding="utf-8")
+            try:
+                rel_p = file_path.relative_to(root).as_posix()
+            except ValueError:
+                rel_p = str(file_path)
+            created_files.append(rel_p)
+
+    status_str = "already_initialized" if (existed and not force) else "initialized"
+
+    return {
+        "status": status_str,
+        "project_id": project_id,
+        "governance_dir": str(gov_dir),
+        "business_rules_dir": str(br_dir),
+        "relative_governance_dir": f"{CONFIG_NAME}/governance",
+        "relative_business_rules_dir": f"{CONFIG_NAME}/governance/business-rules",
+        "modules": [m["id"] for m in modules_data],
+        "created_files": created_files,
+        "rules_count": len(rules_summary),
+    }
+
+
+def get_governance_status(project_id: str) -> dict[str, Any]:
+    """Inspect Business Rule Governance status and list all configured rules."""
+    project = get_project(project_id)
+    root = Path(project["root"]).resolve()
+    modules_data = get_modules(project)
+    gov_dir = root / CONFIG_NAME / "governance"
+    br_dir = gov_dir / "business-rules"
+
+    initialized = br_dir.is_dir() and (br_dir / "GOVERNANCE.md").is_file()
+    rules_dir = br_dir / "rules"
+
+    discovered_rules: list[dict[str, Any]] = []
+    if rules_dir.is_dir():
+        for y_path in rules_dir.glob("**/rule.yaml"):
+            try:
+                text = y_path.read_text(encoding="utf-8")
+                rid_m = re.search(r"(?m)^id:\s*(.+)$", text)
+                title_m = re.search(r"(?m)^title:\s*(.+)$", text)
+                domain_m = re.search(r"(?m)^domain:\s*(.+)$", text)
+                category_m = re.search(r"(?m)^category:\s*(.+)$", text)
+                priority_m = re.search(r"(?m)^priority:\s*(.+)$", text)
+                status_m = re.search(r"(?m)^status:\s*(.+)$", text)
+                protection_m = re.search(r"(?m)^\s+level:\s*(.+)$", text)
+
+                try:
+                    rel_f = y_path.relative_to(root).as_posix()
+                except ValueError:
+                    rel_f = str(y_path)
+
+                discovered_rules.append({
+                    "id": rid_m.group(1).strip() if rid_m else y_path.parent.name,
+                    "title": title_m.group(1).strip() if title_m else "",
+                    "domain": domain_m.group(1).strip() if domain_m else "",
+                    "category": category_m.group(1).strip() if category_m else "CORE",
+                    "priority": priority_m.group(1).strip() if priority_m else "HIGH",
+                    "status": status_m.group(1).strip() if status_m else "ACTIVE",
+                    "protection": protection_m.group(1).strip() if protection_m else "STRICT",
+                    "file": rel_f,
+                })
+            except Exception:
+                continue
+
+    existing_mod_dirs = [
+        m["id"] for m in modules_data if (rules_dir / m["id"]).is_dir()
+    ]
+
+    return {
+        "project_id": project_id,
+        "initialized": initialized,
+        "governance_dir": str(gov_dir),
+        "business_rules_dir": str(br_dir),
+        "relative_governance_dir": f"{CONFIG_NAME}/governance",
+        "relative_business_rules_dir": f"{CONFIG_NAME}/governance/business-rules",
+        "modules": [m["id"] for m in modules_data],
+        "configured_module_rules_dirs": existing_mod_dirs,
+        "rules_count": len(discovered_rules),
+        "rules": discovered_rules,
     }

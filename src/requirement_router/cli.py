@@ -179,6 +179,18 @@ def build_parser() -> argparse.ArgumentParser:
     plan_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     _add_json_flag(plan_p)
 
+    gov_p = sub.add_parser("governance", help="Manage Business Rule Governance (BRG) structure and rules")
+    gov_sub = gov_p.add_subparsers(dest="gov_command", required=True, parser_class=JsonArgumentParser)
+
+    gov_init_p = gov_sub.add_parser("init", help="Scaffold Business Rule Governance structure in .requirement-router/governance")
+    gov_init_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    gov_init_p.add_argument("--force", action="store_true", help="Force overwrite of existing governance files")
+    _add_json_flag(gov_init_p)
+
+    gov_status_p = gov_sub.add_parser("status", help="Inspect Business Rule Governance status and active rules")
+    gov_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(gov_status_p)
+
     return parser
 
 
@@ -360,6 +372,15 @@ def _handle_plan(args: argparse.Namespace) -> dict[str, Any]:
     raise core.RouterError("Must specify either --module <module_id> or --all.")
 
 
+def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    if args.gov_command == "init":
+        return core.init_governance(project["id"], force=getattr(args, "force", False))
+    if args.gov_command == "status":
+        return core.get_governance_status(project["id"])
+    raise core.RouterError(f"Unknown governance subcommand: {args.gov_command}")
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -374,6 +395,7 @@ _HANDLERS = {
     "sync": _handle_sync,
     "export": _handle_export,
     "plan": _handle_plan,
+    "governance": _handle_governance,
 }
 
 

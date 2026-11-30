@@ -746,5 +746,124 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all --jso
 }
 ```
 
+---
+
+### 13. `arr governance`
+
+Scaffold and manage the Business Rule Governance (BRG 1.0) platform under `.requirement-router/governance/`. This establishes an immutable Single Source of Truth for system invariants, policies, schemas, templates, and domain-specific rule directories (`rules/<module_id>/`) derived from `modules.json`.
+
+#### `arr governance init`
+
+Scaffolds the complete BRG directory structure matching `Idea.md` (lines 93–173):
+- `business-rules/`:
+  - `schemas/`: `business-rule.schema.json`, `change-request.schema.json`, `impact-report.schema.json`
+  - `templates/`: `rule.template.yaml`, `rule.template.md`, `change.template.yaml`, `impact.template.yaml`
+  - `changes/`: `proposals/`, `approved/`, `rejected/`
+  - `changelog/`: `CHANGELOG.md`
+  - `rules/core/`: Platform core rule `BR-CORE-001` (`rule.yaml` and `rule.md`)
+  - `rules/<module_id>/`: Dedicated rule subfolder with starter rules for every registered module in `modules.json` (e.g. `rules/students/BR-STU-001/`)
+  - Core documents: `README.md`, `GOVERNANCE.md`, `RULE-INDEX.md`, `RULE-CHANGE-POLICY.md`, `RULE-PRIORITY.md`
+- `scripts/brg/`: Cross-platform verification scripts (`validate-rules.ps1`, `validate-links.ps1`, `check-protected-rules.ps1`, `analyze-impact.ps1`, `generate-report.ps1`)
+- `.ai/brg/`: AI compliance directives (`BRG-MASTER.md`, `AI-WORKFLOW.md`, `IMPACT-ANALYSIS.md`, `DEVELOPMENT-CHECKLIST.md`)
+
+**Syntax:**
+
+```bash
+arr governance init [--project PROJECT_ID] [--force] [--json]
+```
+
+**Options:**
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
+| `--force` | No | `false` | Force overwrite of existing governance files. |
+| `--json` | No | Enabled | Emit JSON envelope. |
+
+**Example:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init --json
+```
+
+**Response `data`:**
+
+```json
+{
+  "status": "initialized",
+  "project_id": "demo-crm",
+  "governance_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance",
+  "business_rules_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance\\business-rules",
+  "relative_governance_dir": ".requirement-router/governance",
+  "relative_business_rules_dir": ".requirement-router/governance/business-rules",
+  "modules": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
+  "created_files": [
+    ".requirement-router/governance/business-rules/schemas/business-rule.schema.json",
+    ".requirement-router/governance/business-rules/rules/core/BR-CORE-001/rule.yaml",
+    ".requirement-router/governance/business-rules/rules/students/BR-STU-001/rule.yaml",
+    ".requirement-router/governance/scripts/brg/validate-rules.ps1",
+    ".requirement-router/governance/.ai/brg/BRG-MASTER.md"
+  ],
+  "rules_count": 8
+}
+```
+
+#### `arr governance status`
+
+Inspect active governance status, list all configured module rule directories under `business-rules/rules/`, and report cataloged rules.
+
+**Syntax:**
+
+```bash
+arr governance status [--project PROJECT_ID] [--json]
+```
+
+**Response `data`:**
+
+```json
+{
+  "project_id": "demo-crm",
+  "initialized": true,
+  "governance_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance",
+  "business_rules_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance\\business-rules",
+  "relative_governance_dir": ".requirement-router/governance",
+  "relative_business_rules_dir": ".requirement-router/governance/business-rules",
+  "modules": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
+  "configured_module_rules_dirs": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
+  "rules_count": 8,
+  "rules": [
+    {
+      "id": "BR-CORE-001",
+      "title": "Platform Core Access Control and Invariant Protection",
+      "domain": "Platform",
+      "category": "CORE",
+      "priority": "CRITICAL",
+      "status": "ACTIVE",
+      "protection": "STRICT",
+      "file": ".requirement-router/governance/business-rules/rules/core/BR-CORE-001/rule.yaml"
+    }
+  ]
+}
+```
+  "relative_governance_dir": ".requirement-router/governance",
+  "modules": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
+  "configured_module_rules_dirs": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
+  "rules_count": 8,
+  "rules": [
+    {
+      "id": "BR-CORE-001",
+      "title": "Platform Core Access Control and Invariant Protection",
+      "domain": "Platform",
+      "category": "CORE",
+      "priority": "CRITICAL",
+      "status": "ACTIVE",
+      "protection": "STRICT",
+      "file": ".requirement-router/governance/rules/core/BR-CORE-001/rule.yaml"
+    }
+  ]
+}
+```
+
+
 
 
