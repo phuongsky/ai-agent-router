@@ -473,6 +473,12 @@ class CoreTestCase(unittest.TestCase):
         self.assertEqual(gov_res["status"], "initialized")
         gov_path = proj_dir / ".requirement-router" / "governance"
         self.assertTrue(gov_path.is_dir())
+        self.assertTrue((gov_path / ".sleuth").is_dir())
+        self.assertTrue((gov_path / ".sleuth" / "README.md").is_file())
+        self.assertTrue((gov_path / ".doc").is_dir())
+        self.assertTrue((gov_path / ".doc" / "README.md").is_file())
+        self.assertTrue((gov_path / ".dbs").is_dir())
+        self.assertTrue((gov_path / ".dbs" / "README.md").is_file())
         br_path = gov_path / "business-rules"
         self.assertTrue(br_path.is_dir())
 

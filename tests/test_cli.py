@@ -630,7 +630,11 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc1, 0)
         self.assertTrue(payload1["success"])
         self.assertEqual(payload1["data"]["status"], "initialized")
-        self.assertTrue((self.project_dir / ".requirement-router" / "governance" / "business-rules" / "rules" / "students").is_dir())
+        gov_dir = self.project_dir / ".requirement-router" / "governance"
+        self.assertTrue((gov_dir / ".sleuth").is_dir())
+        self.assertTrue((gov_dir / ".doc").is_dir())
+        self.assertTrue((gov_dir / ".dbs").is_dir())
+        self.assertTrue((gov_dir / "business-rules" / "rules" / "students").is_dir())
 
         # arr governance status
         rc2, payload2, _ = self.run_cli(["governance", "status"], cwd=self.project_dir)

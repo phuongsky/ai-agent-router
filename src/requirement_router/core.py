@@ -2508,11 +2508,79 @@ _BRG_AI_CHECKLIST = """# DEVELOPMENT-CHECKLIST.md — Pre-Flight & Post-Flight C
 """
 
 
+def _build_sleuth_readme(project_id: str) -> str:
+    return f"""# Project Sleuth & Deep-Dive Investigation (`.sleuth`)
+## Project: `{project_id}`
+
+> **Repository for System Discovery, Problem Sleuthing, Research, and Architectural Ideas**
+
+---
+
+### 1. Purpose & Scope
+The `.sleuth/` directory stores artifacts resulting from deep technical investigations, codebase discovery sessions, root cause analyses, brainstorming explorations, and architectural evolution ideas.
+
+### 2. Standard Structure & File Organization
+- `Idea/` — High-level ideas, concept designs, feature proposals, and architectural blueprints.
+- `discovery/` — Automated discovery logs, codebase structural scans, and component audits.
+- `investigations/` — Root cause analysis (RCA) reports, performance profiles, and troubleshooting notes.
+
+### 3. Guidelines
+- Plain Markdown format with standard UTF-8 encoding.
+- Keep discoveries version-controlled to preserve institutional knowledge across developer and AI agent sessions.
+"""
+
+
+def _build_doc_readme(project_id: str) -> str:
+    return f"""# System & Domain Documentation (`.doc`)
+## Project: `{project_id}`
+
+> **Repository for Technical Documentation, Architecture Specs, and User Guides**
+
+---
+
+### 1. Purpose & Scope
+The `.doc/` directory houses technical references, architecture diagrams, module-level documentation, interface contracts, and functional user guides across the project.
+
+### 2. Standard Structure & File Organization
+- `architecture/` — System high-level design (HLD), low-level design (LLD), component interaction flows.
+- `api/` — API specifications, payload contracts, endpoint dictionaries.
+- `guides/` — Developer setup guides, deployment runbooks, troubleshooting checklists.
+- `modules/` — Detailed domain walkthroughs for specific system modules.
+
+### 3. Guidelines
+- Acts alongside requirements to provide persistent, human- and agent-readable architectural context.
+- Link relevant business rules from `business-rules/` when documenting business logic.
+"""
+
+
+def _build_dbs_readme(project_id: str) -> str:
+    return f"""# Database Governance & Schema Architecture (`.dbs`)
+## Project: `{project_id}`
+
+> **Repository for Database Schemas, Data Dictionaries, ER Diagrams, and Migration Plans**
+
+---
+
+### 1. Purpose & Scope
+The `.dbs/` directory governs data layer definitions, database schema evolution, data dictionaries, integrity invariants, and table-to-domain mappings.
+
+### 2. Standard Structure & File Organization
+- `schemas/` — DDL scripts, table definitions, entity schemas, view definitions.
+- `dictionaries/` — Data dictionary files detailing column types, constraints, default values, and business semantics.
+- `diagrams/` — Entity Relationship (ER) diagrams, Mermaid visual charts, and model associations.
+- `migrations/` — Database migration plans, rollback procedures, and seed data definitions.
+
+### 3. Guidelines
+- Every table/entity should tie back to its domain module and relevant business rules in `business-rules/`.
+- Preserve database invariants and data integrity rules across all schema iterations.
+"""
+
+
 def _build_top_governance_readme(project_id: str) -> str:
     return f"""# Business Rule Governance (BRG 1.0) — Platform Root
 ## Project: `{project_id}`
 
-> **Single Source of Truth for Enterprise Business Rules & Invariants**  
+> **Single Source of Truth for Enterprise Business Rules, System Discovery & Architecture**  
 > Based on BRG 1.0 Specification (`Idea.md`).
 
 ---
@@ -2523,7 +2591,14 @@ def _build_top_governance_readme(project_id: str) -> str:
 .requirement-router/governance/
 ├── README.md                     # This entrypoint overview
 │
-├── business-rules/               # Canonical business rules repository
+├── .sleuth/                      # Deep-dive discovery, research, and architectural ideas
+│   └── README.md
+├── .doc/                         # Technical documentation, architecture specs & user guides
+│   └── README.md
+├── .dbs/                         # Database governance, data dictionaries & schema diagrams
+│   └── README.md
+│
+├── business-rules/               # Canonical business rules repository (BRG 1.0)
 │   ├── README.md                 # Business rules operational guide
 │   ├── GOVERNANCE.md             # Governance charter, principles & roles
 │   ├── RULE-INDEX.md             # Master index linking all BR-IDs
@@ -2552,6 +2627,9 @@ def _build_top_governance_readme(project_id: str) -> str:
         └── DEVELOPMENT-CHECKLIST.md
 ```
 
+- Sleuth & Ideas: [`.sleuth/`](.sleuth/)
+- Documentation: [`.doc/`](.doc/)
+- Database Governance: [`.dbs/`](.dbs/)
 - Canonical Business Rules: [`business-rules/`](business-rules/)
 - Master Index: [`business-rules/RULE-INDEX.md`](business-rules/RULE-INDEX.md)
 - AI Agent Directive: [`.ai/brg/BRG-MASTER.md`](.ai/brg/BRG-MASTER.md)
@@ -2570,8 +2648,11 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
 
     created_files: list[str] = []
 
-    # Directories to ensure per Idea.md lines 93-173
+    # Directories to ensure per Idea.md
     dirs_to_create = [
+        gov_dir / ".sleuth",
+        gov_dir / ".doc",
+        gov_dir / ".dbs",
         br_dir / "schemas",
         br_dir / "templates",
         br_dir / "changes" / "proposals",
@@ -2593,6 +2674,11 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
     files_map: dict[Path, str] = {
         # Top-level governance readme
         gov_dir / "README.md": _build_top_governance_readme(project_id),
+
+        # Governance sub-repositories
+        gov_dir / ".sleuth" / "README.md": _build_sleuth_readme(project_id),
+        gov_dir / ".doc" / "README.md": _build_doc_readme(project_id),
+        gov_dir / ".dbs" / "README.md": _build_dbs_readme(project_id),
 
         # Core docs under business-rules/
         br_dir / "README.md": _build_brg_readme(project_id, modules_data),

@@ -768,7 +768,10 @@ Scaffold and manage the Business Rule Governance (BRG 1.0) platform under `.requ
 
 #### `arr governance init`
 
-Scaffolds the complete BRG directory structure matching `Idea.md` (lines 93–173):
+Scaffolds the complete project governance structure matching `Idea.md`:
+- `.sleuth/`: Deep-dive investigation, codebase discovery logs, root cause analyses, and architectural ideas (`README.md`).
+- `.doc/`: System documentation, architecture specifications, API contracts, and user guides (`README.md`).
+- `.dbs/`: Database governance, data dictionaries, schema diagrams, and migration plans (`README.md`).
 - `business-rules/`:
   - `schemas/`: `business-rule.schema.json`, `change-request.schema.json`, `impact-report.schema.json`
   - `templates/`: `rule.template.yaml`, `rule.template.md`, `change.template.yaml`, `impact.template.yaml`
