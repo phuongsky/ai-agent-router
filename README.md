@@ -51,6 +51,10 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr token estimate R
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr token inventory --top 30
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr token audit
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr token doctor
+
+# 13. Universal Agent Adapter (UTO v1.2) — detect IDEs & generate/apply MCP configs safely
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter detect
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter generate
 ```
 
 ---
@@ -191,6 +195,7 @@ when running without a local install.
 | `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
 | `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
 | `token` | `uto` | Universal Token Optimizer (`estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`) | `arr token doctor --json` |
+| `adapter` | — | Universal Agent Adapter (`detect`, `generate`, `apply --confirm`, `status`) | `arr adapter detect --json` |
 
 ### Command Options
 
@@ -218,6 +223,8 @@ when running without a local install.
   Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
 - **`arr token <subcommand> [options] [--json]`** (alias **`arr uto`**)
   Runs Universal Token Optimizer subcommands: `estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`. See `skills/requirement-router/references/token-optimizer.md` and `cli-reference.md`.
+- **`arr adapter (detect|generate|apply|status) [options] [--json]`**
+  Detects Antigravity, Claude Code, and Codex, generates separate MCP config fragments, and safely merges configs only when `--confirm` is explicitly passed.
 
 For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
 `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `ROUTER_ERROR`), see
@@ -280,12 +287,87 @@ that references the previous ID.
 
 ## Universal Token Optimizer (UTO)
 
-AI Requirement Router includes a local-first, Windows-native **Universal Token Optimizer (UTO)** layer modeled after UTO v1.0 + v1.1 (`arr token` / `arr uto` and MCP tools `uto_*`):
+AI Requirement Router includes a local-first, Windows-native **Universal Token Optimizer (UTO)** layer modeled after UTO v1.0 + v1.1 + v1.2 (`arr token` / `arr uto`, `arr adapter`, `.\scripts\uto-adapter.ps1`, and MCP tools `uto_*`):
 
 - **Safe Log & Terminal Compression**: Collapses repetitive info/progress output while strictly preserving all errors, warnings, SQL exceptions, stack traces, and failing test assertions (with automatic fail-safe fallback).
 - **Protected-File & Secret Safeguards**: Audits and preserves `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `*.resx`, Business Rules, and requirements; automatically skips `.env*`, keys, credentials, build artifacts, and binary files.
 - **Local Memory & Analytics**: Reads project/session JSONL memory from `%LOCALAPPDATA%\UTO\data\memory` (`UTO_DATA_DIR` override) and logs heuristic `chars/4` token savings to `%LOCALAPPDATA%\UTO\data\uto_stats.sqlite3`.
 - **Companion-Friendly**: Works cleanly alongside optional local CLI companions such as `rtk` (`rtk-ai/rtk`), `repomix` (`yamadashy/repomix`), and `TokenEconomizer` (`microsoft/TokenEconomizer`), inspected via `arr token doctor`.
+
+### End-to-End UTO Deployment & Usage Commands
+
+Run the complete workflow from start to finish (replace `uvx --from git+https://github.com/phuongsky/ai-agent-router arr` with `arr` if installed locally):
+
+```powershell
+# ==============================================================================
+# PHASE 1: Environment & Diagnostics (UTO v1.0)
+# ==============================================================================
+# 1. Check Python, SQLite, MCP SDK, UTO storage paths, and companion tools (rtk, repomix, git, node, uv)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token doctor --workspace . --json
+
+# 2. Audit protected files (Business Rules, .resx, AGENTS.md, requirements) and likely secrets (paths only)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token audit --workspace . --json
+
+# 3. Rank the largest token-consuming files in the workspace against budget thresholds (warning >= 4000, critical >= 12000)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token inventory --workspace . --top 30 --json
+
+# 4. Estimate tokens for a specific file or inline text (ceil(characters / 4) heuristic)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token estimate README.md --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token estimate --text "public class StudentService {}" --json
+
+# ==============================================================================
+# PHASE 2: Daily Token Optimization, Context Search, Memory & Stats (UTO v1.1)
+# ==============================================================================
+# 5. Compress noisy build/test/terminal logs while preserving all errors, SQL exceptions, and stack traces
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token optimize --file build.log --project demo-crm --json
+
+# 6. Perform read-only lexical code search with +/-3 line snippets (respects UTO_WORKSPACES if set)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token search --query "StudentService" --workspace . --max-results 8 --json
+
+# 7. Query local JSONL project/session memory (%LOCALAPPDATA%\UTO\data\memory\<project>.jsonl)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token memory --project demo-crm --scope all --query "architecture" --json
+
+# 8. View local SQLite token usage and estimated savings over the last 30 days
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token stats --days 30 --json
+
+# 9. (Optional) Start the local MCP stdio server exposing all 5 uto_* and 5 arr_* tools
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr-mcp
+
+# ==============================================================================
+# PHASE 3: Universal Agent Adapter — Multi-IDE MCP Setup (UTO v1.2)
+# ==============================================================================
+# 10. Detect installed Agent IDEs/CLIs (Antigravity, Claude Code, Codex)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter detect --json
+# Or using the local Windows PowerShell wrapper:
+.\scripts\uto-adapter.ps1 detect
+
+# 11. Generate isolated per-IDE config fragments in %LOCALAPPDATA%\UTO\generated-configs\ (does NOT edit IDE files)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter generate --uvx --json
+# Or via PowerShell wrapper:
+.\scripts\uto-adapter.ps1 generate
+
+# 12. Review generated files:
+#     - antigravity.mcp_config.json
+#     - claude.project.mcp.json
+#     - codex.config.toml
+
+# 13. Apply MCP config ONLY after review (explicit --confirm / -Confirm required; never overwrites existing servers)
+#     - Antigravity (~/.gemini/config/mcp_config.json with .uto-backup):
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent antigravity --uvx --confirm --json
+#     - Claude Code (project scope .mcp.json):
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --workspace . --uvx --confirm --json
+#     - Claude Code (user scope via `claude mcp add`, never hand-edits ~/.claude.json):
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --uvx --confirm --json
+#     - Codex (via `codex mcp add`):
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent codex --uvx --confirm --json
+#     (Or using .\scripts\uto-adapter.ps1 apply -Agent <antigravity|claude-code|codex> [-Workspace 'D:\Work\MyRepo'] -Confirm)
+
+# 14. Verify final adapter status and resolved MCP runtime
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter status --json
+```
+
+- **Artifacts generated**: `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml`.
+- **Non-destructive protection**: Never removes existing MCP servers; skips registration if `uto` already exists; creates `.uto-backup` backups and uses atomic writes on JSON updates; fails closed on malformed JSON; never hand-edits `~/.claude.json` (delegates Claude Code user scope and Codex to `claude mcp add` / `codex mcp add`).
 
 ## Optional MCP Integration
 

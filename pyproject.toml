@@ -20,6 +20,7 @@ dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10"]
 arr = "requirement_router.cli:main"
 arr-mcp = "requirement_router.server:main"
 uto-mcp = "requirement_router.server:main"
+uto-adapter = "requirement_router.agent_adapters:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/requirement_router"]

@@ -964,3 +964,34 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr token doctor --j
 }
 ```
 
+---
+
+### 16. `arr adapter`
+
+Universal Agent Adapter (UTO v1.2) for detecting **Antigravity**, **Claude Code**, and **Codex**, generating separate per-IDE MCP configuration fragments, and safely applying MCP registrations without overwriting existing servers.
+
+**Subcommands:**
+
+1. **`arr adapter detect [--json]`**
+   Detect Antigravity, Claude Code, and Codex executables and configuration paths.
+2. **`arr adapter generate [--output DIR] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
+   Generate `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml` (defaults to `%LOCALAPPDATA%\UTO\generated-configs\`, overridable via `UTO_GENERATED_DIR`). Preserves existing artifacts and never edits IDE files.
+3. **`arr adapter apply --confirm [--agent antigravity|claude-code|codex ...] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
+   Safely register the MCP server without overwriting existing servers or removing other entries:
+   - Requires explicit `--confirm`.
+   - **Antigravity**: atomically merges `~/.gemini/config/mcp_config.json` after creating a `.uto-backup` backup (skips if `server_name` already exists; fails closed on malformed JSON).
+   - **Claude Code**: writes `<workspace>/.mcp.json` when `--workspace` is passed, or delegates user scope to `claude mcp add --transport stdio --scope user` (never hand-edits `~/.claude.json`).
+   - **Codex**: delegates to `codex mcp add`.
+4. **`arr adapter status [--uvx] [--json]`**
+   Report detected agents, resolved MCP command/args, generated configs path, and `UTO_WORKSPACES`.
+
+**Examples:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter detect --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter generate --uvx --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --workspace . --uvx --confirm --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter status --json
+```
+
+

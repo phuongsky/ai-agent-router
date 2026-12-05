@@ -63,3 +63,17 @@ All commands emit the standard `arr` JSON envelope:
 - **`rtk`** (`rtk-ai/rtk`): Windows-native Rust CLI wrapper for compressing noisy git/test/build terminal output.
 - **`repomix`** (`yamadashy/repomix`): Scope-filtered repository bundler with token estimation.
 - **`TokenEconomizer`** (`microsoft/TokenEconomizer`): Micro-skills & loop-guard research companion.
+
+---
+
+## 6. Universal Agent Adapter (UTO v1.2)
+
+Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates isolated MCP config artifacts, and optionally merges configs without overwriting existing servers (`arr adapter` / `uto-adapter` / `scripts/uto-adapter.ps1`):
+
+| Action | Behavior | Safety Rules |
+| --- | --- | --- |
+| `detect` | Inspects PATH executables (`agy`, `antigravity`, `claude`, `codex`) and Windows/POSIX config directories | Read-only heuristic detection |
+| `generate` | Writes `antigravity.mcp_config.json`, `claude.project.mcp.json`, `codex.config.toml` under `%LOCALAPPDATA%\UTO\generated-configs\` (`UTO_GENERATED_DIR` override) | Never modifies IDE files; preserves existing generated artifacts; validates TOML via stdlib `tomllib` |
+| `apply` | Merges Antigravity `~/.gemini/config/mcp_config.json`, writes Claude `<workspace>/.mcp.json` or runs `claude mcp add`, or runs `codex mcp add` | Requires explicit `--confirm` (`-Confirm`); skips if `uto` already exists; creates `.uto-backup` before direct JSON writes; fails closed on malformed JSON; never hand-edits `~/.claude.json` |
+| `status` | Reports detected agents, resolved MCP server command, generated config dir, and `UTO_WORKSPACES` | Read-only |
+

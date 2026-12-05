@@ -27,6 +27,7 @@ class CliTestCase(unittest.TestCase):
         self.project_dir = self.tmp_path / "demo-crm"
         self.project_dir.mkdir(parents=True, exist_ok=True)
         self.uto_data_dir = self.tmp_path / "uto_data"
+        self.uto_gen_dir = self.tmp_path / "uto_generated"
         self.outside_dir = self.tmp_path / "outside"
         self.outside_dir.mkdir(parents=True, exist_ok=True)
         self._orig_cwd = Path.cwd()
@@ -36,7 +37,11 @@ class CliTestCase(unittest.TestCase):
             mock.patch.object(core, "REGISTRY_PATH", self.registry_path),
             mock.patch.dict(
                 os.environ,
-                {"UTO_DATA_DIR": str(self.uto_data_dir), "UTO_WORKSPACES": ""},
+                {
+                    "UTO_DATA_DIR": str(self.uto_data_dir),
+                    "UTO_GENERATED_DIR": str(self.uto_gen_dir),
+                    "UTO_WORKSPACES": "",
+                },
                 clear=False,
             ),
         ]
@@ -738,6 +743,51 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc_inv, 1)
         self.assertFalse(p_inv["success"])
         self.assertEqual(p_inv["error"]["code"], "INVALID_ARGUMENT")
+
+    def test_adapter_cli(self) -> None:
+        rc1, p1, _ = self.run_cli(["adapter", "detect"])
+        self.assertEqual(rc1, 0)
+        self.assertTrue(p1["success"])
+        self.assertEqual(
+            [a["id"] for a in p1["data"]["agents"]],
+            ["antigravity", "claude-code", "codex"],
+        )
+
+        gen_out = self.tmp_path / "gen-out"
+        rc2, p2, _ = self.run_cli(["adapter", "generate", "--output", str(gen_out)])
+        self.assertEqual(rc2, 0)
+        self.assertTrue((gen_out / "antigravity.mcp_config.json").is_file())
+        self.assertTrue((gen_out / "claude.project.mcp.json").is_file())
+        self.assertTrue((gen_out / "codex.config.toml").is_file())
+
+        rc3, p3, _ = self.run_cli(["adapter", "status"])
+        self.assertEqual(rc3, 0)
+        self.assertEqual(len(p3["data"]["agents"]), 3)
+
+        # apply without --confirm must fail with INVALID_ARGUMENT
+        rc_err, p_err, _ = self.run_cli(
+            ["adapter", "apply", "--agent", "claude-code", "--workspace", str(self.project_dir)],
+        )
+        self.assertEqual(rc_err, 1)
+        self.assertFalse(p_err["success"])
+        self.assertEqual(p_err["error"]["code"], "INVALID_ARGUMENT")
+
+        # apply with --confirm writes project .mcp.json cleanly
+        rc4, p4, _ = self.run_cli(
+            [
+                "adapter",
+                "apply",
+                "--agent",
+                "claude-code",
+                "--workspace",
+                str(self.project_dir),
+                "--confirm",
+            ],
+        )
+        self.assertEqual(rc4, 0)
+        self.assertIn("project written:", p4["data"]["claude-code"])
+        mcp_json = json.loads((self.project_dir / ".mcp.json").read_text(encoding="utf-8"))
+        self.assertIn("uto", mcp_json["mcpServers"])
 
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()

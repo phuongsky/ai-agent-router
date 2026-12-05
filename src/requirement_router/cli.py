@@ -4,10 +4,11 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, NoReturn
 
-from . import __version__, core, token_optimizer
+from . import __version__, agent_adapters, core, token_optimizer
 
 
 class _ProjectUnresolvedError(core.RouterError):
@@ -275,6 +276,54 @@ def build_parser() -> argparse.ArgumentParser:
     tok_doc_p = token_sub.add_parser("doctor", help="Check UTO environment and companion tools")
     tok_doc_p.add_argument("--workspace", default=None, help="Optional workspace path to validate")
     _add_json_flag(tok_doc_p)
+
+    adapter_p = sub.add_parser(
+        "adapter",
+        help="Universal Agent Adapter (UTO v1.2) — detect, generate, apply, status",
+    )
+    adapter_sub = adapter_p.add_subparsers(
+        dest="adapter_command",
+        required=True,
+        parser_class=JsonArgumentParser,
+    )
+
+    ad_det_p = adapter_sub.add_parser(
+        "detect", help="Detect Antigravity, Claude Code, and Codex",
+    )
+    _add_json_flag(ad_det_p)
+
+    ad_gen_p = adapter_sub.add_parser(
+        "generate", help="Generate separate MCP config fragments without editing IDE files",
+    )
+    ad_gen_p.add_argument("--output", default=None, help="Output directory for artifacts")
+    ad_gen_p.add_argument("--workspace", default=None, help="Optional workspace root")
+    ad_gen_p.add_argument("--uvx", action="store_true", help="Emit uvx --from ... arr-mcp entry")
+    ad_gen_p.add_argument(
+        "--server-name", default=agent_adapters.SERVER_NAME, help="MCP server key name",
+    )
+    _add_json_flag(ad_gen_p)
+
+    ad_app_p = adapter_sub.add_parser(
+        "apply", help="Safely merge MCP config into selected IDEs (requires --confirm)",
+    )
+    ad_app_p.add_argument("--workspace", default=None, help="Claude Code .mcp.json root")
+    ad_app_p.add_argument(
+        "--agent",
+        choices=list(agent_adapters.SUPPORTED_AGENTS),
+        action="append",
+        default=None,
+        help="Target agent(s) (repeatable)",
+    )
+    ad_app_p.add_argument("--confirm", action="store_true", help="Required to write config")
+    ad_app_p.add_argument("--uvx", action="store_true", help="Use uvx --from ... arr-mcp entry")
+    ad_app_p.add_argument(
+        "--server-name", default=agent_adapters.SERVER_NAME, help="MCP server key name",
+    )
+    _add_json_flag(ad_app_p)
+
+    ad_st_p = adapter_sub.add_parser("status", help="Show detected agents and MCP runtime")
+    ad_st_p.add_argument("--uvx", action="store_true", help="Inspect uvx command mode")
+    _add_json_flag(ad_st_p)
 
     return parser
 
@@ -555,6 +604,35 @@ def _handle_token(args: argparse.Namespace) -> dict[str, Any]:
     raise core.RouterError(f"Unknown token subcommand: {cmd}")
 
 
+def _handle_adapter(args: argparse.Namespace) -> dict[str, Any]:
+    cmd = args.adapter_command
+    if cmd == "detect":
+        return {"agents": [asdict(a) for a in agent_adapters.detect_agents()]}
+    if cmd == "generate":
+        out_path = Path(args.output) if args.output else None
+        ws_path = Path(args.workspace) if args.workspace else None
+        return agent_adapters.build_artifacts(
+            output_dir=out_path,
+            workspace=ws_path,
+            use_uvx=args.uvx,
+            server_name=args.server_name,
+        )
+    if cmd == "apply":
+        ws_path = Path(args.workspace) if args.workspace else None
+        agents_set = set(args.agent) if args.agent else None
+        return agent_adapters.apply_configs(
+            workspace=ws_path,
+            agents=agents_set,
+            confirm=args.confirm,
+            use_uvx=args.uvx,
+            server_name=args.server_name,
+        )
+    if cmd == "status":
+        return agent_adapters.adapter_status(use_uvx=args.uvx)
+
+    raise core.RouterError(f"Unknown adapter subcommand: {cmd}")
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -573,6 +651,7 @@ _HANDLERS = {
     "index": _handle_index,
     "token": _handle_token,
     "uto": _handle_token,
+    "adapter": _handle_adapter,
 }
 
 
