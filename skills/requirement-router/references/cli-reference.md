@@ -904,7 +904,63 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr index --json
 }
 ```
 
+---
 
+### 15. `arr token` (alias `arr uto`)
 
+Local-first Universal Token Optimizer (UTO) subcommands for token estimation, safe log compression, lexical workspace search, local JSONL memory retrieval, SQLite savings statistics, token inventory, protection audit, and environment diagnostics.
 
+**Subcommands:**
+
+1. **`arr token estimate [file] [--file PATH] [--text TEXT] [--json]`**
+   Estimate tokens using the `ceil(characters / 4)` heuristic (pass `-` to read stdin). Refuses likely secret files and files > 2 MB.
+2. **`arr token optimize [file] [--file PATH] [--text TEXT] [--project LABEL] [--json]`**
+   Collapse repetitive non-critical/progress lines while preserving all errors, warnings, SQL exceptions, stack traces, and test assertions (fail-safe returns original if validation fails). Records savings to `uto_stats.sqlite3`.
+3. **`arr token search --query QUERY [--workspace PATH] [--project ID] [--max-results N] [--max-chars N] [--glob PATTERN] [--json]`**
+   Read-only lexical search returning top `1..30` snippets (`±3` lines). Skips build/VCS folders, symlinks, likely secrets, binaries, and files > 1 MB. Respects `UTO_WORKSPACES` allow-list.
+4. **`arr token memory [--project LABEL] [--scope project|session|all] [--query FILTER] [--limit N] [--json]`**
+   Read-only retrieval from `%LOCALAPPDATA%\UTO\data\memory` JSONL files (overridable via `UTO_DATA_DIR`).
+5. **`arr token stats [--days N] [--project LABEL] [--json]`**
+   Aggregate local SQLite token call and savings estimates for the last `1..3650` days.
+6. **`arr token inventory [--workspace PATH] [--project ID] [--top N] [--glob PATTERN] [--json]`**
+   Rank the largest token consumers in a workspace, tagging protected files and budget status (`ok` / `warning >= 4000` / `critical >= 12000`).
+7. **`arr token audit [--workspace PATH] [--project ID] [--json]`**
+   Audit protected files (`agent-instructions`, `localization`, `business-rules`, `requirements`), secret filenames (paths only, contents never read), and oversized files.
+8. **`arr token doctor [--workspace PATH] [--json]`**
+   Report Python/SQLite versions, MCP SDK availability, UTO storage paths, workspace allow-list checks, and optional companion tools (`rtk`, `repomix`, `git`, `node`, `uv`).
+
+**Examples:**
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token estimate README.md --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token optimize --text "INFO ok\nINFO ok\nERROR build failed" --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token search --query "StudentService" --workspace . --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token inventory --top 30 --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token audit --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token stats --days 30 --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token doctor --json
+```
+
+**Response `data` (`arr token doctor`):**
+
+```json
+{
+  "status": "ok",
+  "python_version": "3.13.6",
+  "sqlite_version": "3.49.1",
+  "mcp_sdk_installed": true,
+  "data_home": "C:\\Users\\OS\\AppData\\Local\\UTO\\data",
+  "memory_directory": "C:\\Users\\OS\\AppData\\Local\\UTO\\data\\memory",
+  "stats_database": "C:\\Users\\OS\\AppData\\Local\\UTO\\data\\uto_stats.sqlite3",
+  "uto_workspaces_env": null,
+  "workspace_check": null,
+  "companions": {
+    "rtk": {"installed": false, "path": null},
+    "repomix": {"installed": false, "path": null},
+    "git": {"installed": true, "path": "git"},
+    "node": {"installed": true, "path": "node"},
+    "uv": {"installed": true, "path": "uv"}
+  }
+}
+```
 

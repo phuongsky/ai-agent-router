@@ -19,6 +19,7 @@ This skill is self-contained and IDE-agnostic. Operate exclusively via shell com
 For full CLI flags, response schemas, and error codes, see [references/cli-reference.md](references/cli-reference.md).
 For the module discovery procedure in detail, see [references/module-discovery.md](references/module-discovery.md).
 For Git sharing and agent context synchronization, see [references/context-sync.md](references/context-sync.md).
+For Universal Token Optimizer (UTO) tools, safety guarantees, and budgets, see [references/token-optimizer.md](references/token-optimizer.md).
 
 ## 1. Runtime Verification
 
@@ -250,7 +251,19 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr export --bundle 
 
 - Generates `.requirement-router/export/requirements-bundle.md` containing all module requirements with a Table of Contents.
 
-## 5. Safety Boundaries
+## 5. Universal Token Optimizer (UTO)
+
+Use UTO (`arr token ... --json` / `arr uto ... --json`, or `uto_*` MCP tools) when you need local-first token estimation, safe terminal/log compression, targeted lexical context search, local memory lookup, or workspace token audits:
+
+- **Targeted context search** instead of reading huge files blindly: `arr token search --query "StudentService" --workspace . --json`
+- **Safe terminal/log compression** (preserves all errors, SQL exceptions, stack traces, and assertions): `arr token optimize --file build.log --json`
+- **Token estimation & heavy-file inventory**: `arr token estimate <file> --json` and `arr token inventory --top 20 --json`
+- **Protected-file & secret audit**: `arr token audit --json`
+- **Local memory & savings stats**: `arr token memory --json`, `arr token stats --json`, and `arr token doctor --json`
+
+Never truncate or summarize away protected Business Rules, `.resx` files, `AGENTS.md`, or requirements; when uncertain, return full original output.
+
+## 6. Safety Boundaries
 
 - **Never modify application source code** when capturing requirements or discovering modules; neither authorizes implementation.
 - **Never guess or invent** requirements, acceptance criteria, or business rules; preserve all important details from the original request.

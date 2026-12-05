@@ -26,6 +26,7 @@ class CliTestCase(unittest.TestCase):
         self.registry_path = self.app_home / "projects.json"
         self.project_dir = self.tmp_path / "demo-crm"
         self.project_dir.mkdir(parents=True, exist_ok=True)
+        self.uto_data_dir = self.tmp_path / "uto_data"
         self.outside_dir = self.tmp_path / "outside"
         self.outside_dir.mkdir(parents=True, exist_ok=True)
         self._orig_cwd = Path.cwd()
@@ -33,6 +34,11 @@ class CliTestCase(unittest.TestCase):
         self._patches = [
             mock.patch.object(core, "APP_HOME", self.app_home),
             mock.patch.object(core, "REGISTRY_PATH", self.registry_path),
+            mock.patch.dict(
+                os.environ,
+                {"UTO_DATA_DIR": str(self.uto_data_dir), "UTO_WORKSPACES": ""},
+                clear=False,
+            ),
         ]
         for p in self._patches:
             p.start()
@@ -669,6 +675,69 @@ class CliTestCase(unittest.TestCase):
         index_content = (req_dir / "_index.md").read_text(encoding="utf-8")
         self.assertIn("Add student email", index_content)
         self.assertIn("REQ-STU-0001", index_content)
+
+    def test_token_cli(self) -> None:
+        sample = self.project_dir / "StudentService.cs"
+        sample.write_text("public class StudentService {\n  public void Assign() {}\n}\n", encoding="utf-8")
+        (self.project_dir / "AGENTS.md").write_text("# Agents\n", encoding="utf-8")
+
+        rc1, p1, _ = self.run_cli(["token", "estimate", "--text", "12345"])
+        self.assertEqual(rc1, 0)
+        self.assertEqual(p1["data"]["estimated_tokens"], 2)
+
+        rc2, p2, _ = self.run_cli(["token", "estimate", str(sample)])
+        self.assertEqual(rc2, 0)
+        self.assertGreater(p2["data"]["estimated_tokens"], 0)
+
+        rc3, p3, _ = self.run_cli(
+            ["token", "optimize", "--text", "INFO ok\nINFO ok\nERROR bad", "--project", "demo-crm"],
+        )
+        self.assertEqual(rc3, 0)
+        self.assertIn("ERROR bad", p3["data"]["optimized_output"])
+        self.assertEqual(p3["data"]["optimized_output"].splitlines().count("INFO ok"), 1)
+
+        rc4, p4, _ = self.run_cli(
+            ["token", "search", "--query", "Assign", "--workspace", str(self.project_dir)],
+        )
+        self.assertEqual(rc4, 0)
+        self.assertEqual(p4["data"]["matches_found"], 1)
+
+        rc5, p5, _ = self.run_cli(["token", "inventory", "--workspace", str(self.project_dir)])
+        self.assertEqual(rc5, 0)
+        self.assertEqual(p5["data"]["files_scanned"], 2)
+
+        rc6, p6, _ = self.run_cli(["token", "audit", "--workspace", str(self.project_dir)])
+        self.assertEqual(rc6, 0)
+        self.assertEqual(p6["data"]["protected_files_count"], 1)
+
+        rc7, p7, _ = self.run_cli(["token", "memory", "--project", "demo-crm"])
+        self.assertEqual(rc7, 0)
+        self.assertEqual(p7["data"]["count"], 0)
+
+        rc8, p8, _ = self.run_cli(["uto", "stats", "--days", "30"])
+        self.assertEqual(rc8, 0)
+        self.assertGreaterEqual(p8["data"]["calls"], 2)
+
+        rc9, p9, _ = self.run_cli(["token", "doctor", "--workspace", str(self.project_dir)])
+        self.assertEqual(rc9, 0)
+        self.assertEqual(p9["data"]["status"], "ok")
+
+        # Permission denied on UTO_WORKSPACES violation -> JSON envelope with PERMISSION_DENIED
+        with mock.patch.dict(os.environ, {"UTO_WORKSPACES": str(self.project_dir)}):
+            rc_err, p_err, _ = self.run_cli(
+                ["token", "search", "--query", "Assign", "--workspace", str(self.outside_dir)],
+            )
+            self.assertEqual(rc_err, 1)
+            self.assertFalse(p_err["success"])
+            self.assertEqual(p_err["error"]["code"], "PERMISSION_DENIED")
+
+        # Invalid argument on empty search query -> INVALID_ARGUMENT
+        rc_inv, p_inv, _ = self.run_cli(
+            ["token", "search", "--query", " ", "--workspace", str(self.project_dir)],
+        )
+        self.assertEqual(rc_inv, 1)
+        self.assertFalse(p_inv["success"])
+        self.assertEqual(p_inv["error"]["code"], "INVALID_ARGUMENT")
 
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()

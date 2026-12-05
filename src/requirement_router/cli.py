@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from . import __version__, core
+from . import __version__, core, token_optimizer
 
 
 class _ProjectUnresolvedError(core.RouterError):
@@ -20,6 +20,8 @@ _ERROR_CODES: tuple[tuple[type[BaseException], str], ...] = (
     (core.UnsafePath, "UNSAFE_PATH"),
     (core.InvalidConfiguration, "INVALID_CONFIGURATION"),
     (core.RouterError, "ROUTER_ERROR"),
+    (PermissionError, "PERMISSION_DENIED"),
+    (ValueError, "INVALID_ARGUMENT"),
 )
 
 
@@ -194,6 +196,85 @@ def build_parser() -> argparse.ArgumentParser:
     index_p = sub.add_parser("index", help="Generate or update requirements Master Index (_index.md) and Routing Rules (_routing-rules.md)")
     index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     _add_json_flag(index_p)
+
+    token_p = sub.add_parser(
+        "token",
+        aliases=["uto"],
+        help="Universal Token Optimizer (UTO) — estimate, optimize, search, memory, stats, "
+        "inventory, audit, doctor",
+    )
+    token_sub = token_p.add_subparsers(
+        dest="token_command",
+        required=True,
+        parser_class=JsonArgumentParser,
+    )
+
+    tok_est_p = token_sub.add_parser("estimate", help="Estimate tokens for text or a file")
+    tok_est_p.add_argument("file_pos", metavar="file", nargs="?", default="", help="File path or -")
+    tok_est_p.add_argument("--file", dest="file_opt", default="", help="File path or - for stdin")
+    tok_est_p.add_argument("--text", default="", help="Inline text to estimate")
+    _add_json_flag(tok_est_p)
+
+    tok_opt_p = token_sub.add_parser("optimize", help="Safely optimize terminal/log output")
+    tok_opt_p.add_argument("file_pos", metavar="file", nargs="?", default="", help="File path or -")
+    tok_opt_p.add_argument("--file", dest="file_opt", default="", help="File path or - for stdin")
+    tok_opt_p.add_argument("--text", default="", help="Inline terminal/log text to optimize")
+    tok_opt_p.add_argument("--project", default=None, help="Optional project label for stats")
+    _add_json_flag(tok_opt_p)
+
+    tok_search_p = token_sub.add_parser("search", help="Read-only lexical search over workspace")
+    tok_search_p.add_argument("--query", required=True, help="Search query terms")
+    tok_search_p.add_argument("--workspace", default=None, help="Workspace path (defaults to CWD)")
+    tok_search_p.add_argument("--project", default=None, help="Registered project ID")
+    tok_search_p.add_argument(
+        "--max-results", "--top", dest="max_results", type=int, default=8,
+        help="Max results (1..30, default 8)",
+    )
+    tok_search_p.add_argument(
+        "--max-chars", type=int, default=1800,
+        help="Max characters per snippet (default 1800)",
+    )
+    tok_search_p.add_argument(
+        "--glob", action="append", default=None,
+        help="Include glob pattern (repeatable)",
+    )
+    _add_json_flag(tok_search_p)
+
+    tok_mem_p = token_sub.add_parser("memory", help="Read local UTO project/session JSONL memory")
+    tok_mem_p.add_argument("--project", default=None, help="Project name/ID (defaults to CWD)")
+    tok_mem_p.add_argument(
+        "--scope", choices=["project", "session", "all"], default="project",
+        help="Memory scope (default: project)",
+    )
+    tok_mem_p.add_argument("--query", default="", help="Optional filter query")
+    tok_mem_p.add_argument("--limit", type=int, default=10, help="Max items (1..50, default 10)")
+    _add_json_flag(tok_mem_p)
+
+    tok_stats_p = token_sub.add_parser("stats", help="Show local SQLite UTO token savings stats")
+    tok_stats_p.add_argument("--days", type=int, default=30, help="Period in days (default: 30)")
+    tok_stats_p.add_argument("--project", default="", help="Optional project filter")
+    _add_json_flag(tok_stats_p)
+
+    tok_inv_p = token_sub.add_parser("inventory", help="Rank token-heavy files in workspace")
+    tok_inv_p.add_argument("--workspace", default=None, help="Workspace path (defaults to CWD)")
+    tok_inv_p.add_argument("--project", default=None, help="Registered project ID")
+    tok_inv_p.add_argument("--top", type=int, default=30, help="Top N files (1..200, default 30)")
+    tok_inv_p.add_argument(
+        "--glob", action="append", default=None,
+        help="Include glob pattern (repeatable)",
+    )
+    _add_json_flag(tok_inv_p)
+
+    tok_audit_p = token_sub.add_parser(
+        "audit", help="Audit protected files, likely secrets, and oversized files",
+    )
+    tok_audit_p.add_argument("--workspace", default=None, help="Workspace path (defaults to CWD)")
+    tok_audit_p.add_argument("--project", default=None, help="Registered project ID")
+    _add_json_flag(tok_audit_p)
+
+    tok_doc_p = token_sub.add_parser("doctor", help="Check UTO environment and companion tools")
+    tok_doc_p.add_argument("--workspace", default=None, help="Optional workspace path to validate")
+    _add_json_flag(tok_doc_p)
 
     return parser
 
@@ -390,6 +471,90 @@ def _handle_index(args: argparse.Namespace) -> dict[str, Any]:
     return core.ensure_requirements_meta_files(project["id"], create_if_missing=True)
 
 
+def _resolve_workspace_arg(workspace: str | None, project_id: str | None) -> str:
+    if workspace:
+        return workspace
+    if project_id is not None:
+        return _resolve_project(project_id)["root"]
+    return "."
+
+
+def _read_text_or_file(file_arg: str, text_arg: str) -> str:
+    if text_arg and file_arg:
+        raise ValueError("Provide either --text or a file path, not both.")
+    if not text_arg and not file_arg:
+        raise ValueError("Provide --text or a file path.")
+    if file_arg == "-":
+        return sys.stdin.read()
+    if file_arg:
+        p = Path(file_arg).expanduser().resolve()
+        if os.environ.get("UTO_WORKSPACES", "").strip():
+            token_optimizer.safe_workspace(str(p.parent))
+        if not p.is_file():
+            raise ValueError(f"File does not exist: {p}")
+        if token_optimizer.is_secret_file(p):
+            raise PermissionError(f"Refusing to read likely secret file: {p.name}")
+        if p.stat().st_size > token_optimizer.DEFAULT_TOKEN_BUDGET["max_estimate_file_bytes"]:
+            raise ValueError("File exceeds 2 MB safety limit.")
+        return p.read_text(encoding="utf-8", errors="replace")
+    return text_arg
+
+
+def _handle_token(args: argparse.Namespace) -> dict[str, Any]:
+    cmd = args.token_command
+    if cmd == "estimate":
+        file_arg = getattr(args, "file_opt", "") or getattr(args, "file_pos", "") or ""
+        text_arg = getattr(args, "text", "") or ""
+        if file_arg and text_arg:
+            raise ValueError("Provide exactly one of text or file_path.")
+        if file_arg == "-":
+            text_arg = sys.stdin.read()
+            file_arg = ""
+        return token_optimizer.estimate_input(text=text_arg, file_path=file_arg)
+
+    if cmd == "optimize":
+        file_arg = getattr(args, "file_opt", "") or getattr(args, "file_pos", "") or ""
+        text_arg = getattr(args, "text", "") or ""
+        content = _read_text_or_file(file_arg, text_arg)
+        proj_label = args.project
+        if proj_label is None:
+            found = core.find_project_by_path()
+            proj_label = found["id"] if found else ""
+        optimized, metrics = token_optimizer.optimize_output(content, proj_label)
+        return {"optimized_output": optimized, "metrics": metrics}
+
+    if cmd == "search":
+        ws = _resolve_workspace_arg(args.workspace, args.project)
+        globs = parse_list_arg(args.glob, allow_comma=True) or None
+        return token_optimizer.search_context(
+            ws, args.query, args.max_results, args.max_chars, globs,
+        )
+
+    if cmd == "memory":
+        proj = args.project
+        if not proj:
+            found = core.find_project_by_path()
+            proj = found["id"] if found else Path.cwd().name
+        return token_optimizer.get_memory(proj, args.scope, args.query, args.limit)
+
+    if cmd == "stats":
+        return token_optimizer.get_stats(days=args.days, project=args.project)
+
+    if cmd == "inventory":
+        ws = _resolve_workspace_arg(args.workspace, args.project)
+        globs = parse_list_arg(args.glob, allow_comma=True) or None
+        return token_optimizer.inventory_workspace(ws, top=args.top, include_globs=globs)
+
+    if cmd == "audit":
+        ws = _resolve_workspace_arg(args.workspace, args.project)
+        return token_optimizer.audit_workspace(ws)
+
+    if cmd == "doctor":
+        return token_optimizer.doctor_check(workspace=args.workspace or "")
+
+    raise core.RouterError(f"Unknown token subcommand: {cmd}")
+
+
 _HANDLERS = {
     "register": _handle_register,
     "list-projects": _handle_list_projects,
@@ -406,10 +571,12 @@ _HANDLERS = {
     "plan": _handle_plan,
     "governance": _handle_governance,
     "index": _handle_index,
+    "token": _handle_token,
+    "uto": _handle_token,
 }
 
 
-def _error_code_for(exc: core.RouterError) -> str:
+def _error_code_for(exc: BaseException) -> str:
     for exc_type, code in _ERROR_CODES:
         if isinstance(exc, exc_type):
             return code
@@ -432,7 +599,7 @@ def main(args: list[str] | None = None) -> int:
     try:
         handler = _HANDLERS[parsed.command]
         result = handler(parsed)
-    except core.RouterError as exc:
+    except (core.RouterError, PermissionError, ValueError) as exc:
         _emit(cli_envelope(False, code=_error_code_for(exc), message=str(exc)))
         return 1
     except Exception as exc:

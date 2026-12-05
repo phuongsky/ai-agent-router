@@ -27,3 +27,4 @@ Safety boundaries:
 - Do not overwrite an existing `.requirement-router/modules.json` or delete existing requirements.
 - Do not automatically commit, push, or delete Git changes.
 - Saving requirements does not grant permission to modify application source code.
+- Universal Token Optimizer (UTO): you may use `arr token` (`arr uto`) or `uto_*` MCP tools for local token estimation, safe log reduction, lexical context search, memory lookup, and workspace audits, while never truncating protected business rules, `.resx`, `AGENTS.md`, or error/SQL stack traces.

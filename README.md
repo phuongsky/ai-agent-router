@@ -45,6 +45,12 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init
 # Or inspect active governance rules:
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance status
+
+# 12. Universal Token Optimizer (UTO) — estimate, optimize logs, search, inventory, audit, stats, doctor
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token estimate README.md
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token inventory --top 30
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token audit
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr token doctor
 ```
 
 ---
@@ -184,6 +190,7 @@ when running without a local install.
 | `sync status` | — | Inspect Git sharing state, uncommitted files, and duplicate requirement IDs | `arr sync status --json` |
 | `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
 | `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
+| `token` | `uto` | Universal Token Optimizer (`estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`) | `arr token doctor --json` |
 
 ### Command Options
 
@@ -209,6 +216,8 @@ when running without a local install.
   Updates the deterministic managed block `<!-- arr:begin v1 --> ... <!-- arr:end -->` in `AGENTS.md` (and imports for `CLAUDE.md`, `GEMINI.md`).
 - **`arr export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [--json]`**
   Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
+- **`arr token <subcommand> [options] [--json]`** (alias **`arr uto`**)
+  Runs Universal Token Optimizer subcommands: `estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`. See `skills/requirement-router/references/token-optimizer.md` and `cli-reference.md`.
 
 For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
 `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `ROUTER_ERROR`), see
@@ -269,10 +278,19 @@ Each saved item includes:
 Files are append-only. For changes to an existing requirement, add a follow-up requirement
 that references the previous ID.
 
+## Universal Token Optimizer (UTO)
+
+AI Requirement Router includes a local-first, Windows-native **Universal Token Optimizer (UTO)** layer modeled after UTO v1.0 + v1.1 (`arr token` / `arr uto` and MCP tools `uto_*`):
+
+- **Safe Log & Terminal Compression**: Collapses repetitive info/progress output while strictly preserving all errors, warnings, SQL exceptions, stack traces, and failing test assertions (with automatic fail-safe fallback).
+- **Protected-File & Secret Safeguards**: Audits and preserves `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `*.resx`, Business Rules, and requirements; automatically skips `.env*`, keys, credentials, build artifacts, and binary files.
+- **Local Memory & Analytics**: Reads project/session JSONL memory from `%LOCALAPPDATA%\UTO\data\memory` (`UTO_DATA_DIR` override) and logs heuristic `chars/4` token savings to `%LOCALAPPDATA%\UTO\data\uto_stats.sqlite3`.
+- **Companion-Friendly**: Works cleanly alongside optional local CLI companions such as `rtk` (`rtk-ai/rtk`), `repomix` (`yamadashy/repomix`), and `TokenEconomizer` (`microsoft/TokenEconomizer`), inspected via `arr token doctor`.
+
 ## Optional MCP Integration
 
 If your IDE or agent prefers MCP stdio tools instead of shell CLI execution, the package
-also ships an MCP stdio server (`arr-mcp` / `requirement_router.server`).
+also ships an MCP stdio server (`arr-mcp` / `uto-mcp` / `requirement_router.server`).
 
 Run directly via `uvx`:
 
@@ -283,6 +301,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr-mcp
 Or configure an MCP host using a local virtual environment:
 - command: absolute path to the project's virtual-environment Python executable
 - args: `["-m", "requirement_router.server"]`
+- env (optional): `{"UTO_WORKSPACES": "D:\\Work;D:\\Projects"}` to restrict UTO workspace access
 
 The project pins the maintained MCP Python SDK v1 API line (`mcp>=1.28,<2`) to avoid
 breaking v2 SDK API changes; the MCP wire protocol remains standard across compatible
@@ -292,11 +311,8 @@ The examples in `adapters/` are starting points. Merge the entry into your IDE's
 MCP configuration without overwriting unrelated servers, then restart/reload the MCP host.
 
 Available MCP tools:
-- `arr_list_projects`
-- `arr_list_modules`
-- `arr_classify`
-- `arr_save`
-- `arr_search`
+- Router tools: `arr_list_projects`, `arr_list_modules`, `arr_classify`, `arr_save`, `arr_search`
+- UTO v1.1 tools: `uto_estimate_tokens`, `uto_optimize_output`, `uto_search_context`, `uto_get_memory`, `uto_get_stats`
 
 ## Git Workflow
 

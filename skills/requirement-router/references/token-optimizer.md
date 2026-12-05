@@ -1,0 +1,65 @@
+# Universal Token Optimizer (UTO) Reference
+
+Local-first, Windows-native token optimization engine integrated directly into `arr` CLI (`arr token` / `arr uto`) and `arr-mcp` / `uto-mcp`.
+
+- **Zero external LLM / proxy / gateway calls**: all operations run locally with Python standard library.
+- **Fail-safe protection**: never truncates or alters protected Business Rules, `.resx` files, `AGENTS.md`, or requirements; never strips errors, SQL exceptions, stack traces, or test assertions.
+
+---
+
+## 1. Five MCP Tools (v1.1)
+
+Exposed on `arr-mcp` and `uto-mcp` (`python -m requirement_router.server`):
+
+| Tool | Inputs | Behavior |
+| --- | --- | --- |
+| `uto_estimate_tokens` | `text` OR `file_path` | Approximate count using `ceil(characters / 4)` heuristic (not provider tokenization). |
+| `uto_optimize_output` | `output`, optional `project` | Collapses repetitive non-critical/progress lines; preserves all critical error/warning/SQL/stack lines; returns original if preservation check fails. |
+| `uto_search_context` | `workspace`, `query`, `max_results`, `max_chars`, `include_globs` | Read-only lexical search with `±3` line snippets; skips build/cache dirs, secrets, symlinks, and binaries. |
+| `uto_get_memory` | `project`, `scope` (`project`/`session`/`all`), `query`, `limit` | Read-only lookup from `%LOCALAPPDATA%\UTO\data\memory` JSONL files. |
+| `uto_get_stats` | `days` (default `30`), optional `project` | Queries local SQLite usage and estimated token savings (`uto_stats.sqlite3`). |
+
+---
+
+## 2. CLI Subcommands (`arr token` / `arr uto`)
+
+All commands emit the standard `arr` JSON envelope:
+
+- `arr token estimate (--text TEXT | --file PATH | FILE) [--json]`
+- `arr token optimize (--text TEXT | --file PATH | FILE) [--project LABEL] [--json]`
+- `arr token search --query QUERY [--workspace PATH] [--project ID] [--max-results N] [--max-chars N] [--glob PATTERN ...] [--json]`
+- `arr token memory [--project LABEL] [--scope project|session|all] [--query FILTER] [--limit N] [--json]`
+- `arr token stats [--days N] [--project LABEL] [--json]`
+- `arr token inventory [--workspace PATH] [--project ID] [--top N] [--glob PATTERN ...] [--json]`
+- `arr token audit [--workspace PATH] [--project ID] [--json]`
+- `arr token doctor [--workspace PATH] [--json]`
+
+---
+
+## 3. Environment Variables & Local Storage
+
+- **`UTO_WORKSPACES`**: Optional `os.pathsep`-separated (`;` on Windows, `:` on POSIX) workspace root allow-list enforced by `search`, `inventory`, `audit`, and file-based `estimate`/`optimize`.
+- **`UTO_DATA_DIR`**: Optional override for UTO local storage directory. Defaults to `%LOCALAPPDATA%\UTO\data` on Windows (`~/.local/share/UTO/data` on macOS/Linux when `LOCALAPPDATA` is unset).
+- **Memory JSONL (`<data_home>/memory/<project>.jsonl`)**: User-curated, read-only lookup (`title`, `content`, `tags`, `updated_at`, `source`). Never store credentials, API keys, passwords, or connection strings.
+- **Stats SQLite (`<data_home>/uto_stats.sqlite3`)**: Local `events` table tracking call counts and heuristic `chars/4` savings.
+
+---
+
+## 4. Protected Files & Safety Guarantees
+
+1. **Protected Categories (`audit` & `inventory`)**:
+   - `agent-instructions`: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
+   - `localization`: `*.resx`
+   - `business-rules`: `**/business-rules/**`, `rule.yaml`, `rule.md`, `GOVERNANCE.md`, `RULE-INDEX.md`, `RULE-CHANGE-POLICY.md`, `RULE-PRIORITY.md`, `*rulebook*`
+   - `requirements`: `*-requirement.md`, `*-requirement-analysis-plan.md`, `_index.md`, `_routing-rules.md`, `.requirement-router/modules.json`
+2. **Secret Exclusion**: `.env*`, `secrets.json`, `credentials.json`, `id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.pfx`, `*.p12` are skipped from search/estimate/inventory and only reported by path in `audit`.
+3. **Critical Evidence Preservation**: `optimize` retains errors, warnings, `FAIL`, Python `Traceback`, C# `at ...(...)` / `--- End of stack trace`, SQL exceptions (`SqlException`, `ORA-*`, `Msg ..., Level ...`, `deadlock`), and `Expected:`/`Actual:` assertions. If validation fails, it returns the unmodified input.
+
+---
+
+## 5. Optional Open-Source Companions
+
+`arr token doctor` also detects complementary local CLI tools if installed on `PATH`:
+- **`rtk`** (`rtk-ai/rtk`): Windows-native Rust CLI wrapper for compressing noisy git/test/build terminal output.
+- **`repomix`** (`yamadashy/repomix`): Scope-filtered repository bundler with token estimation.
+- **`TokenEconomizer`** (`microsoft/TokenEconomizer`): Micro-skills & loop-guard research companion.
