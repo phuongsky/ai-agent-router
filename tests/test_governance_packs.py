@@ -233,6 +233,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertIn("<!-- arr:begin v1 -->", agents_md)
         self.assertIn(".requirement-router/governance/AGENTS.md", agents_md)
         self.assertIn("`investigation`", agents_md)
+        self.assertIn("arr-investigation/", agents_md)
         self.assertLessEqual(sync_p["data"]["context_sync"]["block_bytes"], 2048)
 
     def test_validate_catches_errors_and_warnings(self) -> None:

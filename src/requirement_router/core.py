@@ -1091,6 +1091,12 @@ def _render_context_block(modules: list[dict[str, Any]], root: Path | None = Non
                     ]
                     if pack_list:
                         lines.append(f"- **Installed Packs**: {', '.join(pack_list)}")
+                    if (gov_root / ".investigation").is_dir():
+                        lines.append(
+                            "- **Investigation Shorthand (`arr-investigation/`)**: "
+                            "Load `.requirement-router/governance/.investigation/AGENTS.md` (read-only) "
+                            "and save reports to `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`."
+                        )
                 except (OSError, json.JSONDecodeError):
                     pass
 

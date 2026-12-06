@@ -103,7 +103,7 @@ When the user discusses, mentions, outlines, or requests any software requiremen
 - **Reference routing rules:** Refer to `.requirement-router/requirements/_routing-rules.md` (and `_index.md`) for module definitions, aliases, and classification rules.
 - **When to clarify:** Only ask clarifying questions if `arr classify` returns `status == "needs_clarification"` or confidence is low (< 70%).
 
-Do not capture ordinary questions, explanations, or general conversation.
+Do not capture ordinary questions, explanations, general conversation, or diagnostic prompts starting with `arr-investigation/` or `/arr-investigation` (or asking for root-cause investigation in `.investigation/` — use the `arr-investigation` skill instead and save to `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`; only run `arr save` if the user explicitly asks to turn a finding into a requirement).
 
 ### Step 1: Resolve or Auto-Register Project
 

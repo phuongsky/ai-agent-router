@@ -122,15 +122,15 @@ LLM or sends project data over the network.
 **Option A: Install for the current project only (Local, recommended for project repos):**
 Run inside your project directory (e.g., `E:\Web\HAM>`):
 ```bash
-npx skills add phuongsky/ai-agent-router --skill requirement-router -y
+npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y
 ```
-*(Installs directly to `<your-project>/.agents/skills/requirement-router`)*
+*(Installs directly to `<your-project>/.agents/skills/`)*
 
 **Option B: Install globally for all projects on your machine (Global):**
 ```bash
-npx skills add phuongsky/ai-agent-router --skill requirement-router -g -y
+npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -g -y
 ```
-*(Installs to `~/.agents/skills/requirement-router`)*
+*(Installs to `~/.agents/skills/`)*
 
 *(Note: The `-y` flag skips interactive confirmation prompts.)*
 
@@ -227,7 +227,7 @@ when running without a local install.
 - **`arr export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [--json]`**
   Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
 - **`arr governance (init|pack list|pack add|sync|validate|status) [options] [--json]`**
-  Scaffolds BRG + `_base` pack (`init --dry-run`), installs optional packs (`pack add investigation`), regenerates domain profiles/manifests (`sync`), and runs cross-platform Python validation (`validate`). See `skills/requirement-router/references/governance-packs.md`.
+  Scaffolds BRG + `_base` pack (`init --dry-run`), installs optional packs (`pack add investigation`), regenerates domain profiles/manifests (`sync`), and runs cross-platform Python validation (`validate`). With the `arr-investigation` skill installed (or after `arr sync context`), you can prompt concisely with `arr-investigation/ <question>` or `/arr-investigation <question>` and reports auto-save to `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`. See `skills/requirement-router/references/governance-packs.md`.
 - **`arr token <subcommand> [options] [--json]`** (alias **`arr uto`**)
   Runs Universal Token Optimizer subcommands: `estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`. See `skills/requirement-router/references/token-optimizer.md` and `cli-reference.md`.
 - **`arr adapter (detect|generate|apply|rollback|status) [options] [--json]`**

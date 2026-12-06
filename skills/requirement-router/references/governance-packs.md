@@ -39,6 +39,8 @@ Root AGENTS.md (<!-- arr:begin v1 --> block)
   -> <pack>/templates/<output>
 ```
 
+For short prompts like `arr-investigation/ <question>` or `/arr-investigation <question>`, use the standalone `arr-investigation` skill (which runs the `.investigation` pack in `read-only` mode and auto-saves reports to `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md` without calling `arr save`).
+
 ---
 
 ## 4. YAML Frontmatter Subset
