@@ -29,3 +29,4 @@ Safety boundaries:
 - Saving requirements does not grant permission to modify application source code.
 - Universal Token Optimizer (UTO): you may use `arr token` (`arr uto`) or `uto_*` MCP tools for local token estimation, safe log reduction, lexical context search, memory lookup, and workspace audits, while never truncating protected business rules, `.resx`, `AGENTS.md`, or error/SQL stack traces.
 - Universal Agent Adapter: `arr adapter detect / generate / status` are read-only or artifact-only; `arr adapter apply` requires explicit user approval (`--confirm`) and never overwrites existing MCP servers.
+- Governance Packs: `arr governance init / pack add / sync` (without `--force`) preserve user-edited `seed` files; passing `--force` requires explicit user approval. When governance packs exist, follow the progressive load order starting at `.requirement-router/governance/AGENTS.md`.

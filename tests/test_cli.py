@@ -652,6 +652,13 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc2, 0)
         self.assertTrue(payload2["success"])
         self.assertTrue(payload2["data"]["initialized"])
+        self.assertTrue(any(p["id"] == "_base" for p in payload2["data"]["packs"]))
+
+        # arr governance pack list
+        rc3, payload3, _ = self.run_cli(["governance", "pack", "list"], cwd=self.project_dir)
+        self.assertEqual(rc3, 0)
+        self.assertTrue(payload3["success"])
+        self.assertTrue(any(p["id"] == "investigation" for p in payload3["data"]["available_packs"]))
 
     def test_index_cli(self) -> None:
         self.run_cli(["register", "."], cwd=self.project_dir)

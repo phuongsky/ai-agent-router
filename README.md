@@ -41,9 +41,13 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --module st
 # Or refresh plans for all modules across the project:
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr plan --all
 
-# 11. Initialize Business Rule Governance (BRG) in .requirement-router/governance
+# 11. Initialize Business Rule Governance (BRG) & shared base pack in .requirement-router/governance
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init
-# Or inspect active governance rules:
+# Install modular Investigation Pack (per-module domains + 5 investigation capabilities):
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance pack add investigation
+# Sync missing domains after modules.json updates, validate links/frontmatter, or inspect status:
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance sync
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance validate
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance status
 
 # 12. Universal Token Optimizer (UTO) — estimate, optimize logs, search, inventory, audit, stats, doctor
@@ -194,6 +198,7 @@ when running without a local install.
 | `sync status` | — | Inspect Git sharing state, uncommitted files, and duplicate requirement IDs | `arr sync status --json` |
 | `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
 | `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
+| `governance` | — | Manage Business Rule Governance & modular Governance Packs (`init`, `pack list/add`, `sync`, `validate`, `status`) | `arr governance pack add investigation --json` |
 | `token` | `uto` | Universal Token Optimizer (`estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`) | `arr token doctor --json` |
 | `adapter` | — | Universal Agent Adapter (`detect`, `generate`, `apply --dry-run/--confirm`, `rollback`, `status`) | `arr adapter detect --json` |
 
@@ -221,6 +226,8 @@ when running without a local install.
   Updates the deterministic managed block `<!-- arr:begin v1 --> ... <!-- arr:end -->` in `AGENTS.md` (and imports for `CLAUDE.md`, `GEMINI.md`).
 - **`arr export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [--json]`**
   Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
+- **`arr governance (init|pack list|pack add|sync|validate|status) [options] [--json]`**
+  Scaffolds BRG + `_base` pack (`init --dry-run`), installs optional packs (`pack add investigation`), regenerates domain profiles/manifests (`sync`), and runs cross-platform Python validation (`validate`). See `skills/requirement-router/references/governance-packs.md`.
 - **`arr token <subcommand> [options] [--json]`** (alias **`arr uto`**)
   Runs Universal Token Optimizer subcommands: `estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`. See `skills/requirement-router/references/token-optimizer.md` and `cli-reference.md`.
 - **`arr adapter (detect|generate|apply|rollback|status) [options] [--json]`**

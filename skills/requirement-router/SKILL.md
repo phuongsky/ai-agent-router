@@ -20,6 +20,7 @@ For full CLI flags, response schemas, and error codes, see [references/cli-refer
 For the module discovery procedure in detail, see [references/module-discovery.md](references/module-discovery.md).
 For Git sharing and agent context synchronization, see [references/context-sync.md](references/context-sync.md).
 For Universal Token Optimizer (UTO) tools, safety guarantees, and budgets, see [references/token-optimizer.md](references/token-optimizer.md).
+For modular Governance Packs (`_base`, `.investigation`), lockfile rules, and progressive load order, see [references/governance-packs.md](references/governance-packs.md).
 
 ## 1. Runtime Verification
 
@@ -120,11 +121,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr list-modules --j
   ```
 
 - `arr register . --json` automatically registers the project, creates `.requirement-router/`, scans the codebase (`arr scan`), discovers business modules, and appends them into `.requirement-router/modules.json` (`arr add-modules`) all in a single step! (Existing custom modules are never overwritten).
-- **Business Rule Governance (BRG) Suggestion:** After registering the project, check if `.requirement-router/governance/` exists. If not, suggest to the user initializing BRG structure (`arr governance init`). If the user agrees, run:
-  ```bash
-  uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init --json
-  ```
-  This creates `.requirement-router/governance/` containing `business-rules/` (with policies, schemas, templates, and domain rule directories `business-rules/rules/<module_id>/` matching each module in `modules.json`), `scripts/brg/`, and `.ai/brg/` per the BRG architecture.
+- **Business Rule Governance & Governance Packs Suggestion:** After registering the project, check if `.requirement-router/governance/` exists. If not, suggest initializing governance (`arr governance init --json`, previewable with `--dry-run`). This scaffolds BRG (`business-rules/`, `scripts/brg/`, `.ai/brg/`), `.sleuth/`, `.doc/`, `.dbs/`, and the `_base` pack (`governance/AGENTS.md`, `governance.json`, `.ai/common/*`). Additional packs such as `.investigation/` can be added with `arr governance pack add investigation --json`, synced via `arr governance sync --json`, and checked with `arr governance validate --json` (never pass `--force` without explicit user approval).
 - If multiple unrelated projects exist and ambiguity remains, run `arr list-projects --json` and ask the user rather than guessing or writing to an unrelated project.
 
 ### Step 2: Inspect Registered Modules

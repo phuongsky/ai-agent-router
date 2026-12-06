@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "_base",
+  "version": "0.1.0",
+  "dir": ".",
+  "description": "Shared governance standards, common AI guardrails, and governance entrypoint",
+  "mode": "read-only",
+  "writable": [],
+  "managed": []
+}

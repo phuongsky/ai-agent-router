@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from . import __version__, agent_adapters, core, token_optimizer
+from .governance import engine as gov_engine
 
 
 class _ProjectUnresolvedError(core.RouterError):
@@ -20,6 +21,7 @@ _ERROR_CODES: tuple[tuple[type[BaseException], str], ...] = (
     (core.ProjectNotFound, "PROJECT_NOT_FOUND"),
     (core.UnsafePath, "UNSAFE_PATH"),
     (core.InvalidConfiguration, "INVALID_CONFIGURATION"),
+    (core.GovernancePackNotFound, "GOVERNANCE_PACK_NOT_FOUND"),
     (core.RouterError, "ROUTER_ERROR"),
     (PermissionError, "PERMISSION_DENIED"),
     (ValueError, "INVALID_ARGUMENT"),
@@ -185,14 +187,61 @@ def build_parser() -> argparse.ArgumentParser:
     gov_p = sub.add_parser("governance", help="Manage Business Rule Governance (BRG) structure and rules")
     gov_sub = gov_p.add_subparsers(dest="gov_command", required=True, parser_class=JsonArgumentParser)
 
-    gov_init_p = gov_sub.add_parser("init", help="Scaffold Business Rule Governance structure in .requirement-router/governance")
+    gov_init_p = gov_sub.add_parser(
+        "init",
+        help="Scaffold Business Rule Governance and base pack in .requirement-router/governance",
+    )
     gov_init_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
-    gov_init_p.add_argument("--force", action="store_true", help="Force overwrite of existing governance files")
+    gov_init_p.add_argument("--dry-run", action="store_true", help="Preview without writing files")
+    gov_init_p.add_argument(
+        "--force", action="store_true", help="Force overwrite of existing/modified files",
+    )
     _add_json_flag(gov_init_p)
 
-    gov_status_p = gov_sub.add_parser("status", help="Inspect Business Rule Governance status and active rules")
-    gov_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    gov_status_p = gov_sub.add_parser(
+        "status", help="Inspect Business Rule Governance status, rules, and installed packs",
+    )
+    gov_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
     _add_json_flag(gov_status_p)
+
+    gov_pack_p = gov_sub.add_parser("pack", help="Manage governance packs")
+    gov_pack_sub = gov_pack_p.add_subparsers(
+        dest="pack_command", required=True, parser_class=JsonArgumentParser,
+    )
+
+    gov_pack_list_p = gov_pack_sub.add_parser(
+        "list", help="List available and installed governance packs",
+    )
+    gov_pack_list_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
+    _add_json_flag(gov_pack_list_p)
+
+    gov_pack_add_p = gov_pack_sub.add_parser(
+        "add", help="Install a governance pack for all registered modules",
+    )
+    gov_pack_add_p.add_argument("pack_id", help="Pack ID (e.g. investigation)")
+    gov_pack_add_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
+    gov_pack_add_p.add_argument("--dry-run", action="store_true", help="Preview without writing")
+    gov_pack_add_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite user-modified seed files (requires user approval)",
+    )
+    _add_json_flag(gov_pack_add_p)
+
+    gov_sync_p = gov_sub.add_parser(
+        "sync", help="Create missing module domains and regenerate managed governance files",
+    )
+    gov_sync_p.add_argument("--pack", default=None, help="Optional specific pack ID")
+    gov_sync_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
+    gov_sync_p.add_argument("--dry-run", action="store_true", help="Preview without writing")
+    _add_json_flag(gov_sync_p)
+
+    gov_val_p = gov_sub.add_parser(
+        "validate", help="Validate governance packs, workflows, domains, and links",
+    )
+    gov_val_p.add_argument("--pack", default=None, help="Optional specific pack ID")
+    gov_val_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
+    _add_json_flag(gov_val_p)
 
     index_p = sub.add_parser("index", help="Generate or update requirements Master Index (_index.md) and Routing Rules (_routing-rules.md)")
     index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
@@ -533,11 +582,62 @@ def _handle_plan(args: argparse.Namespace) -> dict[str, Any]:
 
 def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
     project = _resolve_project(args.project)
-    if args.gov_command == "init":
-        return core.init_governance(project["id"], force=getattr(args, "force", False))
-    if args.gov_command == "status":
+    root = Path(project["root"]).resolve()
+    modules = core.get_modules(project)
+    cmd = args.gov_command
+
+    if cmd == "init":
+        dry_run = getattr(args, "dry_run", False)
+        res = core.init_governance(
+            project["id"],
+            force=getattr(args, "force", False),
+            dry_run=dry_run,
+        )
+        if not dry_run and (root / "AGENTS.md").is_file():
+            core.sync_context(project["id"])
+        return res
+
+    if cmd == "status":
         return core.get_governance_status(project["id"])
-    raise core.RouterError(f"Unknown governance subcommand: {args.gov_command}")
+
+    if cmd == "pack":
+        pcmd = args.pack_command
+        if pcmd == "list":
+            return {"project_id": project["id"], **gov_engine.list_packs_for_project(root)}
+        if pcmd == "add":
+            dry_run = getattr(args, "dry_run", False)
+            res = gov_engine.pack_add(
+                root,
+                project["id"],
+                modules,
+                args.pack_id,
+                dry_run=dry_run,
+                overwrite_modified=getattr(args, "force", False),
+            )
+            if not dry_run and (root / "AGENTS.md").is_file():
+                core.sync_context(project["id"])
+            return {"project_id": project["id"], **res}
+        raise core.RouterError(f"Unknown governance pack subcommand: {pcmd}")
+
+    if cmd == "sync":
+        dry_run = getattr(args, "dry_run", False)
+        sync_res = gov_engine.sync_packs(
+            root,
+            project["id"],
+            modules,
+            pack_id=getattr(args, "pack", None),
+            dry_run=dry_run,
+        )
+        sync_res["context_sync"] = core.sync_context(project["id"], dry_run=dry_run)
+        return sync_res
+
+    if cmd == "validate":
+        return {
+            "project_id": project["id"],
+            **gov_engine.validate_all(root, modules, pack_id=getattr(args, "pack", None)),
+        }
+
+    raise core.RouterError(f"Unknown governance subcommand: {cmd}")
 
 
 def _handle_index(args: argparse.Namespace) -> dict[str, Any]:

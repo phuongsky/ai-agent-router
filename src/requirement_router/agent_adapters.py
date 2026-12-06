@@ -845,6 +845,10 @@ def adapter_status(root: Path | None = None, use_uvx: bool = False) -> dict[str,
         "generated_configs_dir": str(default_generated_dir()),
         "history_log": str(history_log_path()),
         "workspace_env": ws_env or "(not set)",
+        "governance_note": (
+            "Project governance packs are indexed via AGENTS.md -> "
+            ".requirement-router/governance/AGENTS.md."
+        ),
     }
 
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ai-agent-router"
-version = "2.1.0"
+version = "2.2.0"
 description = "Universal, IDE-agnostic requirement router and agent skill for AI coding assistants"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,6 +24,7 @@ uto-adapter = "requirement_router.agent_adapters:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/requirement_router"]
+artifacts = ["src/requirement_router/governance/packs/**/.ai/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

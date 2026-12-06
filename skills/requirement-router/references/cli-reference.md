@@ -61,6 +61,7 @@ All subcommands write a single valid JSON object to `stdout` with no interactive
 | `INVALID_ARGUMENT` | Missing required option, unknown subcommand/flag, or wrong argument type. | Omitting `--title` on `save`, omitting `--request` on `classify`, or passing a non-integer `--limit`. |
 | `UNSAFE_PATH` | Path traversal, absolute path, or escape outside the registered project root. | A `modules_file` or module `file` path in `modules.json` pointing to `../../outside.md` or an absolute path. |
 | `INVALID_CONFIGURATION` | Registry or `.requirement-router/modules.json` is unreadable or fails schema validation. | Corrupt JSON, missing `modules` list, duplicate module IDs, or invalid module ID characters. |
+| `GOVERNANCE_PACK_NOT_FOUND` | Specified governance pack ID does not exist in package packs or fails pack ID format rules. | Typo in `arr governance pack add <pack_id>` or unknown `--pack`. |
 | `ROUTER_ERROR` | General domain validation failure or unexpected runtime error. | Registering a non-existent directory, invalid `--id` format, or blank `--request` in `classify`. |
 
 ---
@@ -786,7 +787,7 @@ Scaffolds the complete project governance structure matching `Idea.md`:
 **Syntax:**
 
 ```bash
-arr governance init [--project PROJECT_ID] [--force] [--json]
+arr governance init [--project PROJECT_ID] [--dry-run] [--force] [--json]
 ```
 
 **Options:**
@@ -794,7 +795,8 @@ arr governance init [--project PROJECT_ID] [--force] [--json]
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
 | `--project PROJECT_ID` | No | Auto-detected from CWD | Target project ID. |
-| `--force` | No | `false` | Force overwrite of existing governance files. |
+| `--dry-run` | No | `false` | Preview planned files and `_base` pack changes without writing to disk. |
+| `--force` | No | `false` | Force overwrite of existing or user-modified files (requires explicit user approval). |
 | `--json` | No | Enabled | Emit JSON envelope. |
 
 **Example:**
@@ -808,6 +810,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init 
 ```json
 {
   "status": "initialized",
+  "dry_run": false,
   "project_id": "demo-crm",
   "governance_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance",
   "business_rules_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance\\business-rules",
@@ -821,13 +824,55 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init 
     ".requirement-router/governance/scripts/brg/validate-rules.ps1",
     ".requirement-router/governance/.ai/brg/BRG-MASTER.md"
   ],
-  "rules_count": 8
+  "rules_count": 8,
+  "base": {
+    "pack": "_base",
+    "version": "0.1.0",
+    "dir": ".",
+    "dry_run": false,
+    "created": [
+      ".requirement-router/governance/AGENTS.md",
+      ".requirement-router/governance/.ai/common/GUARDRAILS.md"
+    ],
+    "updated": [],
+    "unchanged": [],
+    "skipped_modified": []
+  }
 }
+```
+
+#### `arr governance pack list` & `arr governance pack add <pack_id>`
+
+Manage optional modular governance packs (such as `investigation` -> `.requirement-router/governance/.investigation/`).
+
+```bash
+arr governance pack list [--project PROJECT_ID] [--json]
+arr governance pack add <pack_id> [--project PROJECT_ID] [--dry-run] [--force] [--json]
+```
+
+- Uses `.arr-lock.json` SHA-256 hashes to classify files into `created`, `updated`, `unchanged`, and `skipped_modified`.
+- User-edited `seed` files are preserved unless `--force` is passed.
+- Automatically expands module domains (`domains/<module_id>/`) for every registered module and builds `manifest.json` from on-disk frontmatter.
+
+#### `arr governance sync`
+
+Regenerate `managed` files (`manifest.json`, `domains/_modules.md`, `governance.json`, `governance/README.md` pack block), scaffold domains for newly added modules in `modules.json`, and refresh the root `AGENTS.md` managed block:
+
+```bash
+arr governance sync [--pack PACK_ID] [--project PROJECT_ID] [--dry-run] [--json]
+```
+
+#### `arr governance validate`
+
+Cross-platform Python validation of installed packs (`errors` and `warnings`): verifies workflow domains, capabilities, output templates, module domain coverage, relative Markdown link targets, and line-count limits (`AGENTS.md` <= 60 lines, `.md` <= 300 lines):
+
+```bash
+arr governance validate [--pack PACK_ID] [--project PROJECT_ID] [--json]
 ```
 
 #### `arr governance status`
 
-Inspect active governance status, list all configured module rule directories under `business-rules/rules/`, and report cataloged rules.
+Inspect active governance status, list configured module rule directories, report cataloged rules, and list installed packs + modified seed files.
 
 **Syntax:**
 
@@ -859,7 +904,13 @@ arr governance status [--project PROJECT_ID] [--json]
       "protection": "STRICT",
       "file": ".requirement-router/governance/business-rules/rules/core/BR-CORE-001/rule.yaml"
     }
-  ]
+  ],
+  "packs": [
+    {"id": "_base", "version": "0.1.0", "dir": "."},
+    {"id": "investigation", "version": "0.1.0", "dir": ".investigation"}
+  ],
+  "modified_files": [],
+  "skipped_modified_count": 0
 }
 ```
 

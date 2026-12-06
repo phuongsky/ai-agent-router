@@ -36,6 +36,10 @@ class UnsafePath(RouterError):
     pass
 
 
+class GovernancePackNotFound(RouterError):
+    pass
+
+
 def now_local() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
@@ -1055,7 +1059,7 @@ def get_sync_status(project_id: str) -> dict[str, Any]:
     }
 
 
-def _render_context_block(modules: list[dict[str, Any]]) -> str:
+def _render_context_block(modules: list[dict[str, Any]], root: Path | None = None) -> str:
     lines = [
         "<!-- arr:begin v1 -->",
         "### Requirements Index",
@@ -1067,6 +1071,29 @@ def _render_context_block(modules: list[dict[str, Any]]) -> str:
         aliases = m.get("aliases", [])
         alias_str = f" ({', '.join(aliases[:3])})" if aliases else ""
         lines.append(f"- **{mid}**: `{mfile}`{alias_str}")
+
+    if root is not None:
+        gov_root = root / CONFIG_NAME / "governance"
+        gov_agents = gov_root / "AGENTS.md"
+        gov_meta_path = gov_root / "governance.json"
+        if gov_agents.is_file() or gov_meta_path.is_file():
+            lines.append("")
+            lines.append("### Governance")
+            if gov_agents.is_file():
+                lines.append(f"- **Entrypoint**: `{CONFIG_NAME}/governance/AGENTS.md`")
+            if gov_meta_path.is_file():
+                try:
+                    gdata = json.loads(gov_meta_path.read_text(encoding="utf-8"))
+                    pack_list = [
+                        f"`{p['id']}` ({p.get('dir', p['id'])})"
+                        for p in gdata.get("packs", [])
+                        if p.get("id") and p.get("id") != "_base"
+                    ]
+                    if pack_list:
+                        lines.append(f"- **Installed Packs**: {', '.join(pack_list)}")
+                except (OSError, json.JSONDecodeError):
+                    pass
+
     lines.append("<!-- arr:end -->")
     return "\n".join(lines)
 
@@ -1086,7 +1113,7 @@ def sync_context(
     targets_updated: list[str] = []
     targets_created: list[str] = []
 
-    full_block = _render_context_block(modules_data)
+    full_block = _render_context_block(modules_data, root=root)
     import_block = "<!-- arr:begin v1 -->\n@AGENTS.md\n<!-- arr:end -->"
 
     marker_re = re.compile(r"<!-- arr:begin.*?-->.*?<!-- arr:end -->", re.DOTALL)
@@ -2879,6 +2906,7 @@ The `.sleuth/` directory stores artifacts resulting from deep technical investig
 ### 3. Guidelines
 - Plain Markdown format with standard UTF-8 encoding.
 - Keep discoveries version-controlled to preserve institutional knowledge across developer and AI agent sessions.
+- For structured, evidence-based root-cause investigations using module domains and capabilities, install and use `.investigation/` (`arr governance pack add investigation`).
 """
 
 
@@ -2985,11 +3013,27 @@ def _build_top_governance_readme(project_id: str) -> str:
 - Canonical Business Rules: [`business-rules/`](business-rules/)
 - Master Index: [`business-rules/RULE-INDEX.md`](business-rules/RULE-INDEX.md)
 - AI Agent Directive: [`.ai/brg/BRG-MASTER.md`](.ai/brg/BRG-MASTER.md)
+
+<!-- arr-gov:begin packs -->
+## 📦 Installed Governance Packs
+
+> Auto-generated section — do not edit manually.
+
+| Pack | Version | Directory | Purpose |
+|---|---|---|---|
+| — | — | — | *Initialized via `arr governance init`* |
+<!-- arr-gov:end -->
 """
 
 
-def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
-    """Initialize Business Rule Governance (BRG 1.0) under .requirement-router/governance."""
+def init_governance(
+    project_id: str,
+    force: bool = False,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Initialize Business Rule Governance (BRG 1.0) and _base pack under .requirement-router/governance."""
+    from .governance import engine as gov_engine
+
     project = get_project(project_id)
     root = Path(project["root"]).resolve()
     modules_data = get_modules(project)
@@ -3018,8 +3062,9 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
     for mod in modules_data:
         dirs_to_create.append(br_dir / "rules" / mod["id"])
 
-    for d in dirs_to_create:
-        d.mkdir(parents=True, exist_ok=True)
+    if not dry_run:
+        for d in dirs_to_create:
+            d.mkdir(parents=True, exist_ok=True)
 
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
@@ -3066,7 +3111,8 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
 
     # Core starter rule under business-rules/rules/core/
     core_rule_dir = br_dir / "rules" / "core" / "BR-CORE-001"
-    core_rule_dir.mkdir(parents=True, exist_ok=True)
+    if not dry_run:
+        core_rule_dir.mkdir(parents=True, exist_ok=True)
     files_map[core_rule_dir / "rule.yaml"] = _build_br_core_001_yaml(today)
     files_map[core_rule_dir / "rule.md"] = _build_br_core_001_md()
 
@@ -3089,7 +3135,8 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
         prefix = re.sub(r"[^A-Z0-9]", "", mid.upper())[:3] or "MOD"
         rule_id = f"BR-{prefix}-001"
         mod_rule_dir = br_dir / "rules" / mid / rule_id
-        mod_rule_dir.mkdir(parents=True, exist_ok=True)
+        if not dry_run:
+            mod_rule_dir.mkdir(parents=True, exist_ok=True)
         files_map[mod_rule_dir / "rule.yaml"] = _build_module_rule_yaml(rule_id, mname, mid, today)
         files_map[mod_rule_dir / "rule.md"] = _build_module_rule_md(rule_id, mname, mid)
         rules_summary.append({
@@ -3108,17 +3155,31 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
 
     for file_path, content in files_map.items():
         if not file_path.exists() or force:
-            file_path.write_text(content.strip() + "\n", encoding="utf-8")
+            if not dry_run:
+                file_path.write_text(content.strip() + "\n", encoding="utf-8")
             try:
                 rel_p = file_path.relative_to(root).as_posix()
             except ValueError:
                 rel_p = str(file_path)
             created_files.append(rel_p)
 
-    status_str = "already_initialized" if (existed and not force) else "initialized"
+    base_res = gov_engine.pack_add(
+        root,
+        project_id,
+        modules_data,
+        "_base",
+        dry_run=dry_run,
+        overwrite_modified=force,
+    )
+
+    if dry_run:
+        status_str = "dry_run"
+    else:
+        status_str = "already_initialized" if (existed and not force) else "initialized"
 
     return {
         "status": status_str,
+        "dry_run": dry_run,
         "project_id": project_id,
         "governance_dir": str(gov_dir),
         "business_rules_dir": str(br_dir),
@@ -3127,6 +3188,7 @@ def init_governance(project_id: str, force: bool = False) -> dict[str, Any]:
         "modules": [m["id"] for m in modules_data],
         "created_files": created_files,
         "rules_count": len(rules_summary),
+        "base": base_res,
     }
 
 
@@ -3176,6 +3238,9 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
         m["id"] for m in modules_data if (rules_dir / m["id"]).is_dir()
     ]
 
+    from .governance import engine as gov_engine
+    packs_status = gov_engine.get_packs_status(root)
+
     return {
         "project_id": project_id,
         "initialized": initialized,
@@ -3187,4 +3252,7 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
         "configured_module_rules_dirs": existing_mod_dirs,
         "rules_count": len(discovered_rules),
         "rules": discovered_rules,
+        "packs": packs_status["packs"],
+        "modified_files": packs_status["modified_files"],
+        "skipped_modified_count": packs_status["skipped_modified_count"],
     }
