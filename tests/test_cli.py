@@ -772,6 +772,22 @@ class CliTestCase(unittest.TestCase):
         self.assertFalse(p_err["success"])
         self.assertEqual(p_err["error"]["code"], "INVALID_ARGUMENT")
 
+        # apply with --dry-run must NOT create .mcp.json
+        rc_dry, p_dry, _ = self.run_cli(
+            [
+                "adapter",
+                "apply",
+                "--agent",
+                "claude-code",
+                "--workspace",
+                str(self.project_dir),
+                "--dry-run",
+            ],
+        )
+        self.assertEqual(rc_dry, 0)
+        self.assertIn("dry-run project would-write:", p_dry["data"]["claude-code"])
+        self.assertFalse((self.project_dir / ".mcp.json").exists())
+
         # apply with --confirm writes project .mcp.json cleanly
         rc4, p4, _ = self.run_cli(
             [
@@ -788,6 +804,46 @@ class CliTestCase(unittest.TestCase):
         self.assertIn("project written:", p4["data"]["claude-code"])
         mcp_json = json.loads((self.project_dir / ".mcp.json").read_text(encoding="utf-8"))
         self.assertIn("uto", mcp_json["mcpServers"])
+
+        # rollback without --confirm must fail with INVALID_ARGUMENT
+        rc_rb_err, p_rb_err, _ = self.run_cli(
+            ["adapter", "rollback", "--agent", "claude-code", "--workspace", str(self.project_dir)],
+        )
+        self.assertEqual(rc_rb_err, 1)
+        self.assertFalse(p_rb_err["success"])
+        self.assertEqual(p_rb_err["error"]["code"], "INVALID_ARGUMENT")
+
+        # rollback --dry-run keeps .mcp.json intact
+        rc_rb_dry, p_rb_dry, _ = self.run_cli(
+            [
+                "adapter",
+                "rollback",
+                "--agent",
+                "claude-code",
+                "--workspace",
+                str(self.project_dir),
+                "--dry-run",
+            ],
+        )
+        self.assertEqual(rc_rb_dry, 0)
+        self.assertIn("dry-run would-remove-created-file:", p_rb_dry["data"]["claude-code"])
+        self.assertTrue((self.project_dir / ".mcp.json").is_file())
+
+        # rollback --confirm removes the UTO-created .mcp.json cleanly
+        rc_rb, p_rb, _ = self.run_cli(
+            [
+                "adapter",
+                "rollback",
+                "--agent",
+                "claude-code",
+                "--workspace",
+                str(self.project_dir),
+                "--confirm",
+            ],
+        )
+        self.assertEqual(rc_rb, 0)
+        self.assertIn("removed-created-file:", p_rb["data"]["claude-code"])
+        self.assertFalse((self.project_dir / ".mcp.json").exists())
 
     def test_module_entrypoint_exit_codes(self) -> None:
         env = os.environ.copy()

@@ -1,9 +1,10 @@
-"""Universal Agent Adapter (UTO v1.2) — safe auto-detection and MCP config management."""
+"""Universal Agent Adapter (UTO v1.3) — safe auto-detection, apply, dry-run, and rollback."""
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -52,6 +53,75 @@ def default_generated_dir() -> Path:
     if data_dir:
         return Path(data_dir).expanduser().resolve().parent / "generated-configs"
     return local_appdata() / "UTO" / "generated-configs"
+
+
+def history_log_path() -> Path:
+    """Return path to the local UTO adapter audit journal (adapter-history.jsonl)."""
+    data_dir = os.environ.get("UTO_DATA_DIR", "").strip()
+    base = Path(data_dir).expanduser().resolve() if data_dir else (local_appdata() / "UTO" / "data")
+    return base / "adapter-history.jsonl"
+
+
+def _file_sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _json_value_sha256(value: Any) -> str:
+    """Hash a JSON-compatible value independent of object key ordering."""
+    payload = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _append_history(record: dict[str, Any]) -> None:
+    log_path = history_log_path()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    entry = dict(record)
+    entry.setdefault(
+        "timestamp",
+        datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+    )
+    with log_path.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def _load_history() -> list[dict[str, Any]]:
+    log_path = history_log_path()
+    if not log_path.is_file():
+        return []
+    entries: list[dict[str, Any]] = []
+    try:
+        for raw in log_path.read_text(encoding="utf-8").splitlines():
+            if not raw.strip():
+                continue
+            item = json.loads(raw)
+            if isinstance(item, dict):
+                entries.append(item)
+    except (OSError, json.JSONDecodeError):
+        return entries
+    return entries
+
+
+def _latest_managed_apply(
+    agent: str,
+    server_name: str,
+    target_key: str,
+) -> dict[str, Any] | None:
+    """Return latest active UTO-managed apply record for target, or None if unmanaged/rolled back."""
+    for item in reversed(_load_history()):
+        if (
+            item.get("agent") == agent
+            and item.get("server_name") == server_name
+            and item.get("target") == target_key
+        ):
+            if item.get("action") == "apply" and item.get("outcome") == "applied":
+                return item
+            if item.get("action") == "rollback":
+                return None
+    return None
 
 
 def command_path(name: str) -> str | None:
@@ -182,13 +252,15 @@ def read_json(path: Path) -> dict[str, Any]:
         raise ValueError(f"Cannot safely parse {path}: {exc}") from exc
 
 
-def atomic_write(path: Path, content: str) -> None:
-    """Create a preserved backup if path exists, then atomically replace file content."""
+def atomic_write(path: Path, content: str) -> Path | None:
+    """Create a preserved backup if path exists, atomically replace file, and return backup path."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    created_backup: Path | None = None
     if path.exists():
         backup = path.with_suffix(path.suffix + ".uto-backup")
         if not backup.exists():
             shutil.copy2(path, backup)
+            created_backup = backup
         else:
             stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
             stamped = path.with_suffix(path.suffix + f".{stamp}.uto-backup")
@@ -196,6 +268,7 @@ def atomic_write(path: Path, content: str) -> None:
                 us_stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
                 stamped = path.with_suffix(path.suffix + f".{us_stamp}.uto-backup")
             shutil.copy2(path, stamped)
+            created_backup = stamped
     fd, temp_name = tempfile.mkstemp(
         prefix=path.name + ".",
         suffix=".tmp",
@@ -213,6 +286,53 @@ def atomic_write(path: Path, content: str) -> None:
         except OSError:
             pass
         raise
+    return created_backup
+
+
+def _atomic_copy_restore(src_backup: Path, target: Path) -> None:
+    """Atomically restore target file bytes from src_backup."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    raw = src_backup.read_bytes()
+    fd, temp_name = tempfile.mkstemp(
+        prefix=target.name + ".",
+        suffix=".tmp",
+        dir=str(target.parent),
+    )
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_name, target)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _merge_json_with_meta(
+    path: Path,
+    entry: dict[str, Any],
+    key: str = "mcpServers",
+    overwrite: bool = False,
+    server_name: str = SERVER_NAME,
+    dry_run: bool = False,
+) -> tuple[str, Path | None]:
+    clean_name = _validate_server_name(server_name)
+    data = read_json(path)
+    servers = data.get(key, {})
+    if not isinstance(servers, dict):
+        raise ValueError(f"{key} in {path} must be an object")
+    if clean_name in servers and not overwrite:
+        return "skipped-existing", None
+    if dry_run:
+        return "would-write", None
+    servers[clean_name] = entry
+    data[key] = servers
+    backup_path = atomic_write(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    return "written", backup_path
 
 
 def merge_json_config(
@@ -223,17 +343,15 @@ def merge_json_config(
     server_name: str = SERVER_NAME,
 ) -> str:
     """Merge an MCP server entry into a JSON config file without removing existing servers."""
-    clean_name = _validate_server_name(server_name)
-    data = read_json(path)
-    servers = data.get(key, {})
-    if not isinstance(servers, dict):
-        raise ValueError(f"{key} in {path} must be an object")
-    if clean_name in servers and not overwrite:
-        return "skipped-existing"
-    servers[clean_name] = entry
-    data[key] = servers
-    atomic_write(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    return "written"
+    status, _ = _merge_json_with_meta(
+        path,
+        entry,
+        key=key,
+        overwrite=overwrite,
+        server_name=server_name,
+        dry_run=False,
+    )
+    return status
 
 
 def render_codex_toml(entry: dict[str, Any], server_name: str = SERVER_NAME) -> str:
@@ -309,17 +427,44 @@ def _run_cli(args: list[str]) -> tuple[bool, str]:
         return False, str(exc)
 
 
+def _cli_server_state(cli: str, server_name: str) -> tuple[str, str]:
+    """Inspect an MCP server without changing host configuration.
+
+    Returns ``exists``, ``missing`` or ``unknown``.
+    Only an explicit not-found response is safe to install.
+    Ambiguous errors fail closed.
+    """
+    ok, msg = _run_cli([cli, "mcp", "get", server_name])
+    if ok:
+        return "exists", msg
+
+    not_found_patterns = (
+        r"\bnot found\b",
+        r"\bdoes not exist\b",
+        r"\bno such (?:mcp )?server\b",
+        r"\bnot configured\b",
+        r"\bunknown server\b",
+    )
+    if any(re.search(pattern, msg, flags=re.IGNORECASE) for pattern in not_found_patterns):
+        return "missing", msg
+
+    return "unknown", msg
+
+
 def apply_configs(
     root: Path | None = None,
     workspace: Path | None = None,
     agents: set[str] | None = None,
     confirm: bool = False,
+    dry_run: bool = False,
     use_uvx: bool = False,
     server_name: str = SERVER_NAME,
 ) -> dict[str, str]:
-    """Safely apply MCP config to selected agents after explicit confirmation."""
-    if not confirm:
-        raise ValueError("apply changes nothing without --confirm. Review generated configs first.")
+    """Safely apply MCP config to selected agents after explicit confirmation (or dry-run)."""
+    if not confirm and not dry_run:
+        raise ValueError(
+            "apply changes nothing without --confirm (or use --dry-run to preview)."
+        )
     clean_name = _validate_server_name(server_name)
     if workspace is not None and not workspace.is_dir():
         raise ValueError(f"--workspace must be an existing directory: {workspace}")
@@ -332,52 +477,354 @@ def apply_configs(
     entry = server_entry(root, use_uvx=use_uvx)
     report: dict[str, str] = {}
     h = home()
+    prefix = "dry-run " if dry_run else ""
 
     if "antigravity" in target_agents:
         target = h / ".gemini/config/mcp_config.json"
+        existed_before = target.exists()
         try:
-            st = merge_json_config(target, entry, server_name=clean_name)
-            report["antigravity"] = f"{st}: {target}"
+            st, backup_path = _merge_json_with_meta(
+                target, entry, server_name=clean_name, dry_run=dry_run,
+            )
+            if dry_run:
+                report["antigravity"] = f"dry-run {st}: {target}"
+            else:
+                report["antigravity"] = f"{st}: {target}"
+                if st == "written":
+                    _append_history({
+                        "action": "apply",
+                        "outcome": "applied",
+                        "agent": "antigravity",
+                        "server_name": clean_name,
+                        "target": str(target.resolve()),
+                        "existed_before": existed_before,
+                        "backup_path": str(backup_path) if backup_path else None,
+                        "post_hash": _file_sha256(target),
+                        "post_entry_hash": _json_value_sha256(
+                            read_json(target).get("mcpServers", {}).get(clean_name)
+                        ),
+                    })
         except Exception as exc:
-            report["antigravity"] = f"ERROR: {exc}"
+            report["antigravity"] = f"{prefix}ERROR: {exc}"
 
     if "claude-code" in target_agents:
         claude = command_path("claude")
         if workspace is not None:
             target = workspace / ".mcp.json"
+            existed_before = target.exists()
             try:
-                st = merge_json_config(target, entry, server_name=clean_name)
-                report["claude-code"] = (
-                    f"project {st}: {target}; approve the project MCP when Claude Code prompts"
+                st, backup_path = _merge_json_with_meta(
+                    target, entry, server_name=clean_name, dry_run=dry_run,
                 )
+                if dry_run:
+                    report["claude-code"] = f"dry-run project {st}: {target}"
+                else:
+                    report["claude-code"] = (
+                        f"project {st}: {target}; approve the project MCP when Claude Code prompts"
+                    )
+                    if st == "written":
+                        _append_history({
+                            "action": "apply",
+                            "outcome": "applied",
+                            "agent": "claude-code",
+                            "server_name": clean_name,
+                            "target": str(target.resolve()),
+                            "existed_before": existed_before,
+                            "backup_path": str(backup_path) if backup_path else None,
+                            "post_hash": _file_sha256(target),
+                            "post_entry_hash": _json_value_sha256(
+                                read_json(target).get("mcpServers", {}).get(clean_name)
+                            ),
+                        })
             except Exception as exc:
-                report["claude-code"] = f"ERROR: {exc}"
+                report["claude-code"] = f"{prefix}ERROR: {exc}"
         elif claude:
-            # Delegate user scope to official Claude CLI rather than hand-editing ~/.claude.json.
-            cmd_args = [
-                claude, "mcp", "add", "--transport", "stdio", "--scope", "user",
-                clean_name, "--", entry["command"], *entry["args"],
-            ]
-            ok, msg = _run_cli(cmd_args)
-            base_msg = "applied via Claude CLI" if ok else "CLI failed"
-            report["claude-code"] = base_msg + (f": {msg}" if msg else "")
+            # Delegate user scope to official Claude CLI; never edit ~/.claude.json directly.
+            state, state_msg = _cli_server_state(claude, clean_name)
+            if state == "exists":
+                report["claude-code"] = (
+                    f"{prefix}skipped-existing: {clean_name} is already registered in Claude Code"
+                )
+            elif state == "unknown":
+                report["claude-code"] = (
+                    f"{prefix}not applied: could not safely determine whether the MCP "
+                    f"server already exists; no changes made: {state_msg}"
+                )
+            elif dry_run:
+                report["claude-code"] = (
+                    f"dry-run would-apply via Claude CLI: "
+                    f"{claude} mcp add --transport stdio --scope user {clean_name}"
+                )
+            else:
+                cmd_args = [
+                    claude, "mcp", "add", "--transport", "stdio", "--scope", "user",
+                    clean_name, "--", entry["command"], *entry["args"],
+                ]
+                ok, msg = _run_cli(cmd_args)
+                base_msg = "applied via Claude CLI" if ok else "CLI failed"
+                report["claude-code"] = base_msg + (f": {msg}" if msg else "")
+                if ok:
+                    _append_history({
+                        "action": "apply",
+                        "outcome": "applied",
+                        "agent": "claude-code",
+                        "server_name": clean_name,
+                        "target": "cli:claude:user",
+                        "existed_before": False,
+                        "backup_path": None,
+                        "post_hash": None,
+                    })
         else:
             report["claude-code"] = (
-                "not applied: Claude CLI not found; use generated claude.project.mcp.json "
-                "or install `claude` CLI"
+                f"{prefix}not applied: Claude CLI not found; use generated "
+                "claude.project.mcp.json or install `claude` CLI"
             )
 
     if "codex" in target_agents:
         codex = command_path("codex")
         if codex:
-            cmd_args = [codex, "mcp", "add", clean_name, "--", entry["command"], *entry["args"]]
-            ok, msg = _run_cli(cmd_args)
-            base_msg = "applied via Codex CLI" if ok else "CLI failed"
-            report["codex"] = base_msg + (f": {msg}" if msg else "")
+            state, state_msg = _cli_server_state(codex, clean_name)
+            if state == "exists":
+                report["codex"] = (
+                    f"{prefix}skipped-existing: {clean_name} is already registered in Codex"
+                )
+            elif state == "unknown":
+                report["codex"] = (
+                    f"{prefix}not applied: could not safely determine whether the MCP "
+                    f"server already exists; no changes made: {state_msg}"
+                )
+            elif dry_run:
+                report["codex"] = (
+                    f"dry-run would-apply via Codex CLI: {codex} mcp add {clean_name}"
+                )
+            else:
+                cmd_args = [
+                    codex, "mcp", "add", clean_name, "--", entry["command"], *entry["args"],
+                ]
+                ok, msg = _run_cli(cmd_args)
+                base_msg = "applied via Codex CLI" if ok else "CLI failed"
+                report["codex"] = base_msg + (f": {msg}" if msg else "")
+                if ok:
+                    _append_history({
+                        "action": "apply",
+                        "outcome": "applied",
+                        "agent": "codex",
+                        "server_name": clean_name,
+                        "target": "cli:codex",
+                        "existed_before": False,
+                        "backup_path": None,
+                        "post_hash": None,
+                    })
         else:
             report["codex"] = (
-                "not applied: Codex CLI not found; use generated codex.config.toml fragment"
+                f"{prefix}not applied: Codex CLI not found; "
+                "use generated codex.config.toml fragment"
             )
+
+    return report
+
+
+def _rollback_json_target(
+    agent: str,
+    target: Path,
+    clean_name: str,
+    dry_run: bool,
+) -> str:
+    prefix = "dry-run " if dry_run else ""
+    target_key = str(target.resolve())
+    rec = _latest_managed_apply(agent, clean_name, target_key)
+    if rec is None:
+        return (
+            f"{prefix}skipped-unmanaged: no UTO-managed apply record found for "
+            f"{target}; no changes made"
+        )
+    if not target.exists():
+        return f"{prefix}skipped-missing: target file does not exist: {target}"
+
+    data = read_json(target)
+    servers = data.get("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise ValueError(f"mcpServers in {target} must be an object")
+
+    cur_hash = _file_sha256(target)
+    post_hash = rec.get("post_hash")
+    existed_before = bool(rec.get("existed_before", True))
+    backup_str = rec.get("backup_path")
+    backup_file = Path(backup_str) if backup_str else None
+
+    if (
+        existed_before
+        and backup_file is not None
+        and backup_file.is_file()
+        and post_hash
+        and cur_hash == post_hash
+    ):
+        if dry_run:
+            return f"dry-run would-restore-backup: {target} (from {backup_file})"
+        _atomic_copy_restore(backup_file, target)
+        _append_history({
+            "action": "rollback",
+            "outcome": "restored-backup",
+            "agent": agent,
+            "server_name": clean_name,
+            "target": target_key,
+            "backup_path": str(backup_file),
+        })
+        return f"restored-backup: {target} (from {backup_file})"
+
+    if (not existed_before) and post_hash and cur_hash == post_hash:
+        if dry_run:
+            return f"dry-run would-remove-created-file: {target}"
+        target.unlink()
+        _append_history({
+            "action": "rollback",
+            "outcome": "removed-created-file",
+            "agent": agent,
+            "server_name": clean_name,
+            "target": target_key,
+            "backup_path": None,
+        })
+        return f"removed-created-file: {target}"
+
+    if clean_name not in servers:
+        return f"{prefix}skipped-missing: {clean_name} not present in {target}"
+
+    # If the file changed after apply, remove UTO only when its own entry is
+    # still exactly the value UTO wrote. Preserve a user-edited UTO entry.
+    expected_entry_hash = rec.get("post_entry_hash")
+    current_entry_hash = _json_value_sha256(servers[clean_name])
+    if not expected_entry_hash or current_entry_hash != expected_entry_hash:
+        return (
+            f"{prefix}skipped-modified-entry: {clean_name} in {target} was changed "
+            "after UTO applied it; no changes made"
+        )
+
+    if dry_run:
+        return (
+            f"dry-run would-remove-entry: {clean_name} from {target} "
+            "(preserving newer user changes)"
+        )
+
+    del servers[clean_name]
+    data["mcpServers"] = servers
+    atomic_write(target, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    _append_history({
+        "action": "rollback",
+        "outcome": "removed-entry",
+        "agent": agent,
+        "server_name": clean_name,
+        "target": target_key,
+        "backup_path": None,
+    })
+    return f"removed-entry: {clean_name} from {target} (preserved newer user changes)"
+
+
+def _rollback_cli_target(
+    agent: str,
+    cli_name: str,
+    target_key: str,
+    remove_args_prefix: list[str],
+    display_cli: str,
+    clean_name: str,
+    dry_run: bool,
+) -> str:
+    prefix = "dry-run " if dry_run else ""
+    if _latest_managed_apply(agent, clean_name, target_key) is None:
+        return (
+            f"{prefix}skipped-unmanaged: no UTO-managed CLI apply record found for "
+            f"{display_cli}; no changes made"
+        )
+    cli = command_path(cli_name)
+    if not cli:
+        return f"{prefix}not rolled back: {display_cli} CLI not found"
+    state, state_msg = _cli_server_state(cli, clean_name)
+    if state == "missing":
+        return f"{prefix}skipped-missing: {clean_name} is not configured in {display_cli}"
+    if state == "unknown":
+        return (
+            f"{prefix}not rolled back: could not safely determine whether {clean_name} "
+            f"exists in {display_cli}; no changes made: {state_msg}"
+        )
+    if dry_run:
+        return f"dry-run would-remove via {display_cli} CLI: {cli} mcp remove {clean_name}"
+    ok, msg = _run_cli([cli, *remove_args_prefix, clean_name])
+    if ok:
+        _append_history({
+            "action": "rollback",
+            "outcome": "removed-cli",
+            "agent": agent,
+            "server_name": clean_name,
+            "target": target_key,
+            "backup_path": None,
+        })
+        return f"rolled back via {display_cli} CLI" + (f": {msg}" if msg else "")
+    return "CLI failed" + (f": {msg}" if msg else "")
+
+
+def rollback_configs(
+    workspace: Path | None = None,
+    agents: set[str] | None = None,
+    confirm: bool = False,
+    dry_run: bool = False,
+    server_name: str = SERVER_NAME,
+) -> dict[str, str]:
+    """Safely roll back only UTO-managed MCP registrations without harming user servers."""
+    if not confirm and not dry_run:
+        raise ValueError(
+            "rollback changes nothing without --confirm (or use --dry-run to preview)."
+        )
+    clean_name = _validate_server_name(server_name)
+    if workspace is not None and not workspace.is_dir():
+        raise ValueError(f"--workspace must be an existing directory: {workspace}")
+
+    target_agents = set(agents) if agents else set(SUPPORTED_AGENTS)
+    unknown = target_agents - set(SUPPORTED_AGENTS)
+    if unknown:
+        raise ValueError(f"Unsupported agent(s): {', '.join(sorted(unknown))}")
+
+    report: dict[str, str] = {}
+    h = home()
+    prefix = "dry-run " if dry_run else ""
+
+    if "antigravity" in target_agents:
+        target = h / ".gemini/config/mcp_config.json"
+        try:
+            report["antigravity"] = _rollback_json_target(
+                "antigravity", target, clean_name, dry_run,
+            )
+        except Exception as exc:
+            report["antigravity"] = f"{prefix}ERROR: {exc}"
+
+    if "claude-code" in target_agents:
+        if workspace is not None:
+            target = workspace / ".mcp.json"
+            try:
+                report["claude-code"] = _rollback_json_target(
+                    "claude-code", target, clean_name, dry_run,
+                )
+            except Exception as exc:
+                report["claude-code"] = f"{prefix}ERROR: {exc}"
+        else:
+            report["claude-code"] = _rollback_cli_target(
+                "claude-code",
+                "claude",
+                "cli:claude:user",
+                ["mcp", "remove", "--scope", "user"],
+                "Claude",
+                clean_name,
+                dry_run,
+            )
+
+    if "codex" in target_agents:
+        report["codex"] = _rollback_cli_target(
+            "codex",
+            "codex",
+            "cli:codex",
+            ["mcp", "remove"],
+            "Codex",
+            clean_name,
+            dry_run,
+        )
 
     return report
 
@@ -396,6 +843,7 @@ def adapter_status(root: Path | None = None, use_uvx: bool = False) -> dict[str,
             "command_exists": cmd_exists,
         },
         "generated_configs_dir": str(default_generated_dir()),
+        "history_log": str(history_log_path()),
         "workspace_env": ws_env or "(not set)",
     }
 
@@ -407,7 +855,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="uto-adapter",
-        description="Detect agents and generate/apply UTO MCP configuration safely",
+        description="Detect agents and generate/apply/rollback UTO MCP configuration safely",
     )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("detect", help="Detect Antigravity, Claude Code, and Codex")
@@ -430,8 +878,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Target agent(s) (repeatable)",
     )
     app.add_argument("--confirm", action="store_true", help="Required to write config changes")
+    app.add_argument("--dry-run", action="store_true", help="Preview apply without making changes")
     app.add_argument("--uvx", action="store_true", help="Use uvx --from ... arr-mcp entry")
     app.add_argument("--server-name", default=SERVER_NAME, help="MCP server key name")
+
+    rb = sub.add_parser(
+        "rollback",
+        help="Safely remove only UTO-managed MCP registrations recorded in history",
+    )
+    rb.add_argument("--workspace", type=Path, default=None, help="Claude Code .mcp.json root")
+    rb.add_argument(
+        "--agent",
+        choices=list(SUPPORTED_AGENTS),
+        action="append",
+        help="Target agent(s) (repeatable)",
+    )
+    rb.add_argument("--confirm", action="store_true", help="Required to apply rollback")
+    rb.add_argument("--dry-run", action="store_true", help="Preview rollback without changes")
+    rb.add_argument("--server-name", default=SERVER_NAME, help="MCP server key name")
 
     st = sub.add_parser("status", help="Show detected agents and UTO runtime")
     st.add_argument("--uvx", action="store_true", help="Inspect uvx command mode")
@@ -450,9 +914,9 @@ def main(argv: list[str] | None = None) -> int:
             server_name=args.server_name,
         )
     elif args.command == "apply":
-        if not args.confirm:
+        if not args.confirm and not args.dry_run:
             parser.error(
-                "apply changes nothing without --confirm. Review with `uto-adapter generate` first."
+                "apply changes nothing without --confirm (or use --dry-run to preview)."
             )
         if args.workspace is not None and not args.workspace.is_dir():
             parser.error("--workspace must be an existing directory")
@@ -460,8 +924,23 @@ def main(argv: list[str] | None = None) -> int:
             root=root,
             workspace=args.workspace,
             agents=set(args.agent) if args.agent else None,
-            confirm=True,
+            confirm=args.confirm,
+            dry_run=args.dry_run,
             use_uvx=args.uvx,
+            server_name=args.server_name,
+        )
+    elif args.command == "rollback":
+        if not args.confirm and not args.dry_run:
+            parser.error(
+                "rollback changes nothing without --confirm (or use --dry-run to preview)."
+            )
+        if args.workspace is not None and not args.workspace.is_dir():
+            parser.error("--workspace must be an existing directory")
+        payload = rollback_configs(
+            workspace=args.workspace,
+            agents=set(args.agent) if args.agent else None,
+            confirm=args.confirm,
+            dry_run=args.dry_run,
             server_name=args.server_name,
         )
     else:

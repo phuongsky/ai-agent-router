@@ -260,7 +260,7 @@ Use UTO (`arr token ... --json` / `arr uto ... --json`, or `uto_*` MCP tools) wh
 - **Token estimation & heavy-file inventory**: `arr token estimate <file> --json` and `arr token inventory --top 20 --json`
 - **Protected-file & secret audit**: `arr token audit --json`
 - **Local memory & savings stats**: `arr token memory --json`, `arr token stats --json`, and `arr token doctor --json`
-- **Universal Agent Adapter (MCP auto-setup)**: `arr adapter detect --json`, `arr adapter generate --json`, `arr adapter status --json`, and (only with explicit user approval) `arr adapter apply --confirm --json`
+- **Universal Agent Adapter (MCP auto-setup)**: `arr adapter detect --json`, `arr adapter generate --json`, `arr adapter status --json`, `arr adapter apply --dry-run --json`, and (only with explicit user approval) `arr adapter apply --confirm --json` or `arr adapter rollback --confirm --json`
 
 Never truncate or summarize away protected Business Rules, `.resx` files, `AGENTS.md`, or requirements; when uncertain, return full original output.
 

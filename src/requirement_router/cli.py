@@ -279,7 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     adapter_p = sub.add_parser(
         "adapter",
-        help="Universal Agent Adapter (UTO v1.2) — detect, generate, apply, status",
+        help="Universal Agent Adapter (UTO v1.3) — detect, generate, apply, rollback, status",
     )
     adapter_sub = adapter_p.add_subparsers(
         dest="adapter_command",
@@ -304,7 +304,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json_flag(ad_gen_p)
 
     ad_app_p = adapter_sub.add_parser(
-        "apply", help="Safely merge MCP config into selected IDEs (requires --confirm)",
+        "apply",
+        help="Safely merge MCP config into selected IDEs (requires --confirm or --dry-run)",
     )
     ad_app_p.add_argument("--workspace", default=None, help="Claude Code .mcp.json root")
     ad_app_p.add_argument(
@@ -315,11 +316,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="Target agent(s) (repeatable)",
     )
     ad_app_p.add_argument("--confirm", action="store_true", help="Required to write config")
+    ad_app_p.add_argument(
+        "--dry-run", action="store_true", help="Preview apply without changing configs",
+    )
     ad_app_p.add_argument("--uvx", action="store_true", help="Use uvx --from ... arr-mcp entry")
     ad_app_p.add_argument(
         "--server-name", default=agent_adapters.SERVER_NAME, help="MCP server key name",
     )
     _add_json_flag(ad_app_p)
+
+    ad_rb_p = adapter_sub.add_parser(
+        "rollback",
+        help="Safely roll back UTO-managed MCP registrations (requires --confirm or --dry-run)",
+    )
+    ad_rb_p.add_argument("--workspace", default=None, help="Claude Code .mcp.json root")
+    ad_rb_p.add_argument(
+        "--agent",
+        choices=list(agent_adapters.SUPPORTED_AGENTS),
+        action="append",
+        default=None,
+        help="Target agent(s) (repeatable)",
+    )
+    ad_rb_p.add_argument("--confirm", action="store_true", help="Required to roll back configs")
+    ad_rb_p.add_argument(
+        "--dry-run", action="store_true", help="Preview rollback without changing configs",
+    )
+    ad_rb_p.add_argument(
+        "--server-name", default=agent_adapters.SERVER_NAME, help="MCP server key name",
+    )
+    _add_json_flag(ad_rb_p)
 
     ad_st_p = adapter_sub.add_parser("status", help="Show detected agents and MCP runtime")
     ad_st_p.add_argument("--uvx", action="store_true", help="Inspect uvx command mode")
@@ -624,7 +649,18 @@ def _handle_adapter(args: argparse.Namespace) -> dict[str, Any]:
             workspace=ws_path,
             agents=agents_set,
             confirm=args.confirm,
+            dry_run=args.dry_run,
             use_uvx=args.uvx,
+            server_name=args.server_name,
+        )
+    if cmd == "rollback":
+        ws_path = Path(args.workspace) if args.workspace else None
+        agents_set = set(args.agent) if args.agent else None
+        return agent_adapters.rollback_configs(
+            workspace=ws_path,
+            agents=agents_set,
+            confirm=args.confirm,
+            dry_run=args.dry_run,
             server_name=args.server_name,
         )
     if cmd == "status":

@@ -66,14 +66,15 @@ All commands emit the standard `arr` JSON envelope:
 
 ---
 
-## 6. Universal Agent Adapter (UTO v1.2)
+## 6. Universal Agent Adapter (UTO v1.2 / v1.3)
 
-Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates isolated MCP config artifacts, and optionally merges configs without overwriting existing servers (`arr adapter` / `uto-adapter` / `scripts/uto-adapter.ps1`):
+Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates isolated MCP config artifacts, simulates or merges configs without overwriting existing servers, and rolls back only UTO-managed entries (`arr adapter` / `uto-adapter` / `scripts/uto-adapter.ps1`):
 
 | Action | Behavior | Safety Rules |
 | --- | --- | --- |
 | `detect` | Inspects PATH executables (`agy`, `antigravity`, `claude`, `codex`) and Windows/POSIX config directories | Read-only heuristic detection |
 | `generate` | Writes `antigravity.mcp_config.json`, `claude.project.mcp.json`, `codex.config.toml` under `%LOCALAPPDATA%\UTO\generated-configs\` (`UTO_GENERATED_DIR` override) | Never modifies IDE files; preserves existing generated artifacts; validates TOML via stdlib `tomllib` |
-| `apply` | Merges Antigravity `~/.gemini/config/mcp_config.json`, writes Claude `<workspace>/.mcp.json` or runs `claude mcp add`, or runs `codex mcp add` | Requires explicit `--confirm` (`-Confirm`); skips if `uto` already exists; creates `.uto-backup` before direct JSON writes; fails closed on malformed JSON; never hand-edits `~/.claude.json` |
-| `status` | Reports detected agents, resolved MCP server command, generated config dir, and `UTO_WORKSPACES` | Read-only |
+| `apply` | Merges Antigravity `~/.gemini/config/mcp_config.json`, writes Claude `<workspace>/.mcp.json`, or runs `claude mcp get`→`add` / `codex mcp get`→`add` | Supports `--dry-run` (`-DryRun`) simulation; requires `--confirm` (`-Confirm`) to write; pre-checks `mcp get` and fails closed on `unknown`; creates `.uto-backup`; logs to `adapter-history.jsonl`; never hand-edits `~/.claude.json` |
+| `rollback` | Reverts only UTO-managed MCP registrations recorded in `adapter-history.jsonl` | Supports `--dry-run`; requires `--confirm`; skips unmanaged configs; restores backup if unchanged, or removes only the UTO key if newer user servers were added later |
+| `status` | Reports detected agents, resolved MCP server command, generated config dir, `adapter-history.jsonl` path, and `UTO_WORKSPACES` | Read-only |
 

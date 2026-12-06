@@ -968,7 +968,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr token doctor --j
 
 ### 16. `arr adapter`
 
-Universal Agent Adapter (UTO v1.2) for detecting **Antigravity**, **Claude Code**, and **Codex**, generating separate per-IDE MCP configuration fragments, and safely applying MCP registrations without overwriting existing servers.
+Universal Agent Adapter (UTO v1.2 / v1.3) for detecting **Antigravity**, **Claude Code**, and **Codex**, generating separate per-IDE MCP configuration fragments, simulating or safely applying MCP registrations without overwriting existing servers, and rolling back only UTO-managed entries.
 
 **Subcommands:**
 
@@ -976,21 +976,29 @@ Universal Agent Adapter (UTO v1.2) for detecting **Antigravity**, **Claude Code*
    Detect Antigravity, Claude Code, and Codex executables and configuration paths.
 2. **`arr adapter generate [--output DIR] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
    Generate `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml` (defaults to `%LOCALAPPDATA%\UTO\generated-configs\`, overridable via `UTO_GENERATED_DIR`). Preserves existing artifacts and never edits IDE files.
-3. **`arr adapter apply --confirm [--agent antigravity|claude-code|codex ...] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
-   Safely register the MCP server without overwriting existing servers or removing other entries:
-   - Requires explicit `--confirm`.
+3. **`arr adapter apply (--confirm | --dry-run) [--agent antigravity|claude-code|codex ...] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
+   Simulate (`--dry-run`) or safely register (`--confirm`) the MCP server without overwriting existing servers or removing other entries:
+   - Requires explicit `--confirm` (unless `--dry-run` is specified).
    - **Antigravity**: atomically merges `~/.gemini/config/mcp_config.json` after creating a `.uto-backup` backup (skips if `server_name` already exists; fails closed on malformed JSON).
-   - **Claude Code**: writes `<workspace>/.mcp.json` when `--workspace` is passed, or delegates user scope to `claude mcp add --transport stdio --scope user` (never hand-edits `~/.claude.json`).
-   - **Codex**: delegates to `codex mcp add`.
-4. **`arr adapter status [--uvx] [--json]`**
-   Report detected agents, resolved MCP command/args, generated configs path, and `UTO_WORKSPACES`.
+   - **Claude Code**: writes `<workspace>/.mcp.json` when `--workspace` is passed, or checks `claude mcp get` (fails closed on unknown state) before calling `claude mcp add --transport stdio --scope user` (never hand-edits `~/.claude.json`).
+   - **Codex**: checks `codex mcp get` (fails closed on unknown state) before calling `codex mcp add`.
+   - Records every applied change into `adapter-history.jsonl` for safe rollback.
+4. **`arr adapter rollback (--confirm | --dry-run) [--agent antigravity|claude-code|codex ...] [--workspace DIR] [--server-name NAME] [--json]`**
+   Safely roll back **only** UTO-managed registrations recorded in `adapter-history.jsonl`:
+   - Leaves unmanaged/user-created configurations untouched (`skipped-unmanaged`).
+   - Restores `.uto-backup` verbatim if unchanged since apply, removes a newly created file if unchanged, or removes only the `server_name` JSON key while preserving any newer user MCP servers added after UTO applied.
+   - Delegates CLI-managed removals to `claude mcp remove` / `codex mcp remove` after checking `mcp get`.
+5. **`arr adapter status [--uvx] [--json]`**
+   Report detected agents, resolved MCP command/args, generated configs path, audit journal path (`history_log`), and `UTO_WORKSPACES`.
 
 **Examples:**
 
 ```bash
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter detect --json
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter generate --uvx --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --workspace . --uvx --dry-run --json
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --workspace . --uvx --confirm --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter rollback --agent claude-code --workspace . --confirm --json
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter status --json
 ```
 

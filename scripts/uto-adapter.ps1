@@ -1,10 +1,11 @@
 [CmdletBinding()]
 param(
-    [Parameter(Position = 0)][ValidateSet('detect', 'generate', 'apply', 'status')][string]$Action = 'detect',
+    [Parameter(Position = 0)][ValidateSet('detect', 'generate', 'apply', 'rollback', 'status')][string]$Action = 'detect',
     [string]$Workspace,
     [string]$Output,
     [ValidateSet('antigravity', 'claude-code', 'codex')][string[]]$Agent,
     [switch]$Confirm,
+    [switch]$DryRun,
     [switch]$Uvx,
     [string]$ServerName
 )
@@ -41,6 +42,7 @@ try {
     if ($Output) { $ArgsList += @('--output', $Output) }
     if ($Agent) { foreach ($a in $Agent) { $ArgsList += @('--agent', $a) } }
     if ($Confirm) { $ArgsList += '--confirm' }
+    if ($DryRun) { $ArgsList += '--dry-run' }
     if ($Uvx) { $ArgsList += '--uvx' }
     if ($ServerName) { $ArgsList += @('--server-name', $ServerName) }
     & $PythonCmd @ArgsList

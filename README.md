@@ -195,7 +195,7 @@ when running without a local install.
 | `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
 | `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
 | `token` | `uto` | Universal Token Optimizer (`estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`) | `arr token doctor --json` |
-| `adapter` | — | Universal Agent Adapter (`detect`, `generate`, `apply --confirm`, `status`) | `arr adapter detect --json` |
+| `adapter` | — | Universal Agent Adapter (`detect`, `generate`, `apply --dry-run/--confirm`, `rollback`, `status`) | `arr adapter detect --json` |
 
 ### Command Options
 
@@ -223,8 +223,8 @@ when running without a local install.
   Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
 - **`arr token <subcommand> [options] [--json]`** (alias **`arr uto`**)
   Runs Universal Token Optimizer subcommands: `estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`. See `skills/requirement-router/references/token-optimizer.md` and `cli-reference.md`.
-- **`arr adapter (detect|generate|apply|status) [options] [--json]`**
-  Detects Antigravity, Claude Code, and Codex, generates separate MCP config fragments, and safely merges configs only when `--confirm` is explicitly passed.
+- **`arr adapter (detect|generate|apply|rollback|status) [options] [--json]`**
+  Detects Antigravity, Claude Code, and Codex, generates separate MCP config fragments, simulates (`--dry-run`) or safely merges configs (`--confirm`, checking `<cli> mcp get` before `mcp add`), and rolls back only UTO-managed changes (`rollback --confirm`).
 
 For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
 `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `ROUTER_ERROR`), see
@@ -334,7 +334,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr token stats --da
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr-mcp
 
 # ==============================================================================
-# PHASE 3: Universal Agent Adapter — Multi-IDE MCP Setup (UTO v1.2)
+# PHASE 3: Universal Agent Adapter — Multi-IDE MCP Setup (UTO v1.2 / v1.3)
 # ==============================================================================
 # 10. Detect installed Agent IDEs/CLIs (Antigravity, Claude Code, Codex)
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter detect --json
@@ -346,28 +346,32 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter generate
 # Or via PowerShell wrapper:
 .\scripts\uto-adapter.ps1 generate
 
-# 12. Review generated files:
-#     - antigravity.mcp_config.json
-#     - claude.project.mcp.json
-#     - codex.config.toml
+# 12. Preview apply changes without writing any IDE config (--dry-run / -DryRun)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --uvx --dry-run --json
+.\scripts\uto-adapter.ps1 apply -DryRun
 
-# 13. Apply MCP config ONLY after review (explicit --confirm / -Confirm required; never overwrites existing servers)
+# 13. Apply MCP config ONLY after review (explicit --confirm / -Confirm required; verifies mcp get before mcp add)
 #     - Antigravity (~/.gemini/config/mcp_config.json with .uto-backup):
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent antigravity --uvx --confirm --json
 #     - Claude Code (project scope .mcp.json):
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --workspace . --uvx --confirm --json
-#     - Claude Code (user scope via `claude mcp add`, never hand-edits ~/.claude.json):
+#     - Claude Code (user scope via `claude mcp get` + `claude mcp add`, never hand-edits ~/.claude.json):
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent claude-code --uvx --confirm --json
-#     - Codex (via `codex mcp add`):
+#     - Codex (via `codex mcp get` + `codex mcp add`):
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter apply --agent codex --uvx --confirm --json
 #     (Or using .\scripts\uto-adapter.ps1 apply -Agent <antigravity|claude-code|codex> [-Workspace 'D:\Work\MyRepo'] -Confirm)
 
-# 14. Verify final adapter status and resolved MCP runtime
+# 14. Verify final adapter status, history journal, and resolved MCP runtime
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter status --json
+
+# 15. (Optional) Preview or safely roll back ONLY UTO-managed changes (preserves newer user MCP servers)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter rollback --dry-run --json
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter rollback --confirm --json
+.\scripts\uto-adapter.ps1 rollback -Confirm
 ```
 
 - **Artifacts generated**: `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml`.
-- **Non-destructive protection**: Never removes existing MCP servers; skips registration if `uto` already exists; creates `.uto-backup` backups and uses atomic writes on JSON updates; fails closed on malformed JSON; never hand-edits `~/.claude.json` (delegates Claude Code user scope and Codex to `claude mcp add` / `codex mcp add`).
+- **Non-destructive protection**: Pre-checks `claude mcp get` / `codex mcp get` (fails closed on unknown state, skips if `uto` already exists); never removes existing MCP servers; creates `.uto-backup` backups and uses atomic writes on JSON updates; fails closed on malformed JSON; records an audit journal (`adapter-history.jsonl`) so `rollback` only reverts UTO-managed entries and preserves any servers added later.
 
 ## Optional MCP Integration
 
