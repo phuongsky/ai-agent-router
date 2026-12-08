@@ -4,7 +4,7 @@ import argparse
 
 from mcp.server.fastmcp import FastMCP
 
-from . import core, token_optimizer
+from . import analysis, core, token_optimizer
 
 mcp = FastMCP("ai-requirement-router")
 
@@ -56,6 +56,37 @@ def arr_save(project_id: str, request_text: str, ai_module: str,
 def arr_search(project_id: str, query: str, limit: int = 20) -> dict:
     """Search requirement Markdown files in a registered project."""
     return core.search_requirements(project_id, query, limit)
+
+
+@mcp.tool()
+def arr_analysis_find(project_id: str, query: str, module: str = "", limit: int = 5) -> dict:
+    """Look up existing analyses BEFORE analyzing existing code, screens or modules.
+
+    Returns a decision (use_cached | update_incremental | analyze_new), the matching hits with
+    their TL;DR, and freshness computed from source hashes. Read-only (no network).
+    """
+    return analysis.find_analysis(project_id, query, module or None, limit)
+
+
+@mcp.tool()
+def arr_analysis_check(project_id: str, subject: str, module: str = "") -> dict:
+    """Check whether a saved analysis is still fresh (code/doc hashes, web-link TTL)."""
+    return analysis.check_analysis(project_id, subject, module or None, online=False)
+
+
+@mcp.tool()
+def arr_analysis_save(project_id: str, module: str, subject: str, sources: list[str],
+                      body: str = "", title: str = "", aliases: list[str] | None = None,
+                      agent: str = "", base_version: int = -1) -> dict:
+    """Create/update the ONE canonical analysis for a subject (never write report.md).
+
+    `sources` are project files (code, docx, pdf...) or http(s) URLs the analysis relies on.
+    `body` needs a '## TL;DR' section; omit it to only re-baseline sources after verifying.
+    """
+    return analysis.save_analysis(
+        project_id, module, subject, title=title, aliases=aliases, sources=sources,
+        body=body or None, agent=agent, base_version=None if base_version < 0 else base_version,
+    )
 
 
 @mcp.tool()

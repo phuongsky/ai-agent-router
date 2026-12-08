@@ -56,6 +56,7 @@ Never preload the entire `.requirement-router/governance/` directory. Load only 
 3. Match the prompt against workflow `triggers` in `manifest.json` (fall back to `workflows/general-root-cause.md` when no specialized workflow matches) and read **only** that workflow file.
 4. Read **only** the `domains/<module-id>/` files required by that workflow (typically `context.md`, `red-flags.md`, `business-rules.md`, `data-sources.md`, plus `entities.md` or `metrics.md` if investigating data models or KPIs). Also check linked files in `../business-rules/` and `../.dbs/` when referenced.
 5. Follow `.requirement-router/governance/.investigation/methodology.md` across its phases, opening each referenced `capabilities/<cap>/method.md` (`explore`, `inquiry`, `sleuth`, `probe`, `research`) only as you enter that phase.
+   - **Reuse first:** before reading code to understand a flow, run `arr analysis find --query "<flow or screen>" --module <module-id> --json` and follow its `decision`; reusable "how it works" knowledge discovered during the case is persisted with `arr analysis save` (separate from the case report, in `.doc/modules/`). See `skills/requirement-router/references/analysis-cache.md`.
    - For read-only code lookup or noisy log analysis, prefer `arr token search --query "..." --workspace . --json` and `arr token optimize --file <log> --json` to save tokens while preserving stack traces, SQL errors, and assertions.
 6. Before writing output, read:
    - `.requirement-router/governance/.ai/common/EVIDENCE-STANDARD.md`

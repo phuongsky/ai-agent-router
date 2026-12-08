@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Added `arr analysis` (`find`, `check`, `save`, `list`, `index`) and MCP tools `arr_analysis_find/check/save`:
+  one canonical, freshness-checked analysis per subject under `.requirement-router/governance/.doc/modules/`,
+  shared by all agents instead of a `report.md` per chat. Sources can be code (Git blob ids, with a
+  line-level delta), documents kept in the repo (`.docx`, `.pdf`, ... by sha256) and web links (TTL,
+  optional online check). Cache hits record estimated token savings in UTO stats.
+- Added `VERSION_CONFLICT` error code; `arr sync context` block and `AGENTS.md` now carry the analysis-cache rule.
+
 ## 2.2.0
 - Added extensible Governance Packs subsystem (`src/requirement_router/governance/`) with SHA-256 lockfile tracking (`.arr-lock.json`), `seed` vs. `managed` file protection, YAML-subset frontmatter parser, and disk-driven `manifest.json` generation.
 - Added built-in `_base` pack (auto-installed by `arr governance init`) with `.requirement-router/governance/AGENTS.md` and shared `.ai/common/` standards (`GUARDRAILS.md`, `EVIDENCE-STANDARD.md`, `CONFIDENCE-LEVELS.md`, `OUTPUT-STANDARD.md`, `PACK-CONTRACT.md`, `GLOSSARY.md`).

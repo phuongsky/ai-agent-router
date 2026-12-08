@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, NoReturn
 
-from . import __version__, agent_adapters, core, token_optimizer
+from . import __version__, agent_adapters, analysis, core, token_optimizer
 from .governance import engine as gov_engine
 
 
@@ -22,6 +22,7 @@ _ERROR_CODES: tuple[tuple[type[BaseException], str], ...] = (
     (core.UnsafePath, "UNSAFE_PATH"),
     (core.InvalidConfiguration, "INVALID_CONFIGURATION"),
     (core.GovernancePackNotFound, "GOVERNANCE_PACK_NOT_FOUND"),
+    (analysis.VersionConflict, "VERSION_CONFLICT"),
     (core.RouterError, "ROUTER_ERROR"),
     (PermissionError, "PERMISSION_DENIED"),
     (ValueError, "INVALID_ARGUMENT"),
@@ -242,6 +243,66 @@ def build_parser() -> argparse.ArgumentParser:
     gov_val_p.add_argument("--pack", default=None, help="Optional specific pack ID")
     gov_val_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
     _add_json_flag(gov_val_p)
+    ana_p = sub.add_parser(
+        "analysis",
+        help="Analysis cache — find, check and save ONE canonical analysis per subject "
+        "(avoids a separate report.md per agent chat)",
+    )
+    ana_sub = ana_p.add_subparsers(
+        dest="analysis_command", required=True, parser_class=JsonArgumentParser
+    )
+
+    ana_find_p = ana_sub.add_parser("find", help="Look up existing analyses; run BEFORE analyzing")
+    ana_find_p.add_argument("--query", "-q", required=True, help="Question or keywords")
+    ana_find_p.add_argument("--module", "-m", default=None, help="Limit to one module ID")
+    ana_find_p.add_argument("--limit", type=int, default=5, help="Max hits (default 5)")
+    ana_find_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(ana_find_p)
+
+    ana_check_p = ana_sub.add_parser("check", help="Check whether a saved analysis is still fresh")
+    ana_check_p.add_argument("--subject", "-s", required=True, help="Subject slug")
+    ana_check_p.add_argument("--module", "-m", default=None, help="Module ID (if slug is ambiguous)")
+    ana_check_p.add_argument(
+        "--online", action="store_true",
+        help="Also verify web links over the network (opt-in; sends GET requests to those URLs)",
+    )
+    ana_check_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(ana_check_p)
+
+    ana_save_p = ana_sub.add_parser(
+        "save", help="Create or update the canonical analysis and re-baseline its sources"
+    )
+    ana_save_p.add_argument("--subject", "-s", required=True, help="Subject slug, e.g. menu-x-display-flow")
+    ana_save_p.add_argument("--module", "-m", required=True, help="Registered module ID")
+    ana_save_p.add_argument("--title", default="", help="Human-readable title")
+    ana_save_p.add_argument("--alias", action="append", default=[], help="Other phrasing (repeatable)")
+    ana_save_p.add_argument(
+        "--source", action="append", default=[],
+        help="File inside the project (code, docx, pdf...) or http(s) URL the analysis relies on "
+        "(repeatable; merged with existing sources)",
+    )
+    ana_save_p.add_argument("--drop-source", action="append", default=[], help="Remove a source")
+    ana_save_p.add_argument("--body", default=None, help="Markdown body (needs a '## TL;DR' section)")
+    ana_save_p.add_argument("--body-file", default=None, help="Read Markdown body from file or '-' (stdin)")
+    ana_save_p.add_argument("--agent", default="", help="Agent name recorded as analyzed_by")
+    ana_save_p.add_argument("--base-version", type=int, default=None, help="Fail if version changed")
+    ana_save_p.add_argument("--ttl-days", type=int, default=analysis.DEFAULT_TTL_DAYS, help="URL TTL")
+    ana_save_p.add_argument(
+        "--fetch-urls", action="store_true",
+        help="Fetch URL sources now to record ETag/hash (opt-in network access)",
+    )
+    ana_save_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(ana_save_p)
+
+    ana_list_p = ana_sub.add_parser("list", help="List saved analyses")
+    ana_list_p.add_argument("--module", "-m", default=None)
+    ana_list_p.add_argument("--check", action="store_true", help="Include freshness status")
+    ana_list_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(ana_list_p)
+
+    ana_index_p = ana_sub.add_parser("index", help="Rebuild the analysis _index.md")
+    ana_index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    _add_json_flag(ana_index_p)
 
     index_p = sub.add_parser("index", help="Generate or update requirements Master Index (_index.md) and Routing Rules (_routing-rules.md)")
     index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
@@ -640,6 +701,46 @@ def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
     raise core.RouterError(f"Unknown governance subcommand: {cmd}")
 
 
+def _read_analysis_body(args: argparse.Namespace) -> str | None:
+    if args.body is not None and args.body_file:
+        raise ValueError("Use either --body or --body-file, not both.")
+    if args.body is not None:
+        return str(args.body)
+    if not args.body_file:
+        return None
+    if args.body_file == "-":
+        return sys.stdin.read()
+    path = Path(args.body_file).expanduser()
+    if token_optimizer.is_secret_file(path):
+        raise ValueError("Refusing to read a secret file as the analysis body.")
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"Cannot read --body-file: {exc}") from exc
+
+
+def _handle_analysis(args: argparse.Namespace) -> dict[str, Any]:
+    project = _resolve_project(args.project)
+    pid = project["id"]
+    cmd = args.analysis_command
+    if cmd == "find":
+        return analysis.find_analysis(pid, args.query, args.module, args.limit)
+    if cmd == "check":
+        return analysis.check_analysis(pid, args.subject, args.module, args.online)
+    if cmd == "save":
+        return analysis.save_analysis(
+            pid, args.module, args.subject, title=args.title, aliases=args.alias,
+            sources=args.source, drop_sources=args.drop_source, body=_read_analysis_body(args),
+            agent=args.agent, base_version=args.base_version, ttl_days=args.ttl_days,
+            fetch_urls=args.fetch_urls,
+        )
+    if cmd == "list":
+        return analysis.list_analyses(pid, args.module, args.check)
+    if cmd == "index":
+        return analysis.rebuild_index(pid)
+    raise core.RouterError(f"Unknown analysis subcommand: {cmd}")
+
+
 def _handle_index(args: argparse.Namespace) -> dict[str, Any]:
     project = _resolve_project(args.project)
     return core.ensure_requirements_meta_files(project["id"], create_if_missing=True)
@@ -784,6 +885,7 @@ _HANDLERS = {
     "export": _handle_export,
     "plan": _handle_plan,
     "governance": _handle_governance,
+    "analysis": _handle_analysis,
     "index": _handle_index,
     "token": _handle_token,
     "uto": _handle_token,

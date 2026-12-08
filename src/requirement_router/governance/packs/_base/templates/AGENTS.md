@@ -17,3 +17,9 @@
 - **Protect PII and secrets**: never copy credentials, API keys, phone numbers, emails, or production records into reports or memory.
 - **Sync instead of hand-editing managed files**: after adding modules to `.requirement-router/modules.json`, run `arr governance sync --json` and `arr governance validate --json`.
 - **Ask before `--force`**: never run `arr governance ... --force` without explicit user approval.
+
+## 3. Reuse Before Re-Analyzing
+
+- Before analyzing how existing code, a screen, a flow or a module works, run `arr analysis find --query "<keywords>" --json` and follow its `decision` (`use_cached` → answer from the TL;DR; `update_incremental` → re-read only `stale_sources`; `analyze_new` → analyze, then `arr analysis save`).
+- One canonical file per subject lives in `.doc/modules/<module>/`. Never create `report.md` / `analysis.md` in the working directory.
+- Sources (code, `.docx`/`.pdf` kept in the repo, web links) are referenced with `--source`, never copied into `.doc/`.

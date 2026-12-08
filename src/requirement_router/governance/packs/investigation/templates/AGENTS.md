@@ -15,4 +15,5 @@
 
 - **Mode**: `read-only` across code, schemas, and business rules.
 - **Writable path**: write case artifacts only inside `cases/<YYYY-MM-DD>-<slug>/` (`report.md`, `evidence.md`).
+- **Reuse first**: before the `explore` phase run `arr analysis find --query "<flow or screen>" --json`; reusable "how it works" knowledge is saved with `arr analysis save` (in `../.doc/modules/`), not inside the case report.
 - **Distinguish from `.sleuth/`**: structured investigations run here; ad-hoc architectural notes remain in `../.sleuth/`.

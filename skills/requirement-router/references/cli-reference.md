@@ -62,6 +62,7 @@ All subcommands write a single valid JSON object to `stdout` with no interactive
 | `UNSAFE_PATH` | Path traversal, absolute path, or escape outside the registered project root. | A `modules_file` or module `file` path in `modules.json` pointing to `../../outside.md` or an absolute path. |
 | `INVALID_CONFIGURATION` | Registry or `.requirement-router/modules.json` is unreadable or fails schema validation. | Corrupt JSON, missing `modules` list, duplicate module IDs, or invalid module ID characters. |
 | `GOVERNANCE_PACK_NOT_FOUND` | Specified governance pack ID does not exist in package packs or fails pack ID format rules. | Typo in `arr governance pack add <pack_id>` or unknown `--pack`. |
+| `VERSION_CONFLICT` | `arr analysis save --base-version N` but the saved analysis is at another version. | Another agent updated the same subject; re-read it, merge, save again. |
 | `ROUTER_ERROR` | General domain validation failure or unexpected runtime error. | Registering a non-existent directory, invalid `--id` format, or blank `--request` in `classify`. |
 
 ---
@@ -1053,4 +1054,25 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter rollback
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr adapter status --json
 ```
 
+---
+
+### 17. `arr analysis`
+
+Analysis cache: keep **one canonical, freshness-checked analysis per subject** (instead of one `report.md` per agent chat). Files live in `.requirement-router/governance/.doc/modules/<module>/<subject>.md` (+ `<subject>.sources.json`, + generated `_index.md`). See [analysis-cache.md](analysis-cache.md) for the workflow.
+
+```bash
+arr analysis find  --query "<question or keywords>" [--module M] [--limit N] [--project ID] [--json]
+arr analysis check --subject SLUG [--module M] [--online] [--project ID] [--json]
+arr analysis save  --subject SLUG --module M [--title T] [--alias A ...] [--source FILE|URL ...]
+                   [--drop-source X ...] [--body TEXT | --body-file PATH|-] [--agent NAME]
+                   [--base-version N] [--ttl-days N] [--fetch-urls] [--project ID] [--json]
+arr analysis list  [--module M] [--check] [--project ID] [--json]
+arr analysis index [--project ID] [--json]
+```
+
+- **`find`** returns `decision` (`use_cached` | `update_incremental` | `analyze_new`), `next_step`, and `hits[]` (`subject`, `module`, `score`, `status`, `file`, `version`, `tldr`, and `stale_sources`/`delta` when stale). Matching is lexical (diacritic-insensitive) over subject, title, aliases and module; the agent still confirms it is the same subject. A `use_cached` hit records an estimated token saving in the UTO stats (`arr token stats`).
+- **`check`** returns `status` (`fresh` | `stale` | `missing`), per-source `sources[]`, `stale_sources[]`, `delta[]` (`git diff` command and `+added/-removed` per changed code file) and a `hint`.
+- **`save`** creates or updates the subject (`status`: `saved` | `updated` | `unchanged` | `needs_clarification` for an unknown module). `--source` is merged with existing sources and **all local sources are re-hashed** (re-baselined). At least one source is required. Omit the body on an existing subject to only re-baseline. The body must contain a `## TL;DR` section of at most 40 lines. Writes are atomic and serialized with a lock; `--base-version` guards against concurrent edits (`VERSION_CONFLICT`).
+- **Source kinds** (detected automatically): `code` (text files; Git blob id when the project is a Git work tree, otherwise sha256), `doc` (`.docx .pdf .xlsx .pptx ...`; sha256 of the bytes), `url` (`http(s)` links; TTL, default 30 days; `check --online` / `save --fetch-urls` compare ETag, then body hash, then Last-Modified).
+- **Safety:** paths must stay inside the project root; secret files (`.env*`, keys) and URLs with credentials or secret query parameters are refused; online access is opt-in, public hosts only, redirects are not followed; the CLI never commits, pushes or deletes.
 

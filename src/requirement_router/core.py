@@ -1064,6 +1064,12 @@ def _render_context_block(modules: list[dict[str, Any]], root: Path | None = Non
         "<!-- arr:begin v1 -->",
         "### Requirements Index",
         'Run `arr search --query "<keyword>"` before adding new requirements.',
+        (
+            "**Analysis cache:** before analyzing how existing code/screens/modules work, run "
+            '`arr analysis find --query "<keywords>"`; on a `fresh` hit answer from its TL;DR. '
+            "Never write report.md/analysis.md in the working directory; persist with "
+            "`arr analysis save` (one file per subject)."
+        ),
     ]
     for m in sorted(modules, key=lambda x: x["id"]):
         mid = m["id"]

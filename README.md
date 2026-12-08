@@ -199,6 +199,7 @@ when running without a local install.
 | `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
 | `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
 | `governance` | — | Manage Business Rule Governance & modular Governance Packs (`init`, `pack list/add`, `sync`, `validate`, `status`) | `arr governance pack add investigation --json` |
+| `analysis` | — | Analysis cache: `find` an existing analysis before analyzing, `check` freshness (Git/doc hashes, link TTL), `save` ONE canonical file per subject | `arr analysis find --query "menu X display flow" --json` |
 | `token` | `uto` | Universal Token Optimizer (`estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`) | `arr token doctor --json` |
 | `adapter` | — | Universal Agent Adapter (`detect`, `generate`, `apply --dry-run/--confirm`, `rollback`, `status`) | `arr adapter detect --json` |
 
@@ -337,7 +338,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr token memory --p
 # 8. View local SQLite token usage and estimated savings over the last 30 days
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr token stats --days 30 --json
 
-# 9. (Optional) Start the local MCP stdio server exposing all 5 uto_* and 5 arr_* tools
+# 9. (Optional) Start the local MCP stdio server exposing all 5 uto_* and 8 arr_* tools
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr-mcp
 
 # ==============================================================================
@@ -405,6 +406,7 @@ MCP configuration without overwriting unrelated servers, then restart/reload the
 
 Available MCP tools:
 - Router tools: `arr_list_projects`, `arr_list_modules`, `arr_classify`, `arr_save`, `arr_search`
+- Analysis cache tools: `arr_analysis_find`, `arr_analysis_check`, `arr_analysis_save`
 - UTO v1.1 tools: `uto_estimate_tokens`, `uto_optimize_output`, `uto_search_context`, `uto_get_memory`, `uto_get_stats`
 
 ## Git Workflow

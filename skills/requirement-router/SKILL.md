@@ -7,7 +7,9 @@ description: >-
   modules.json. Use when the user asks to record a requirement, feature
   request, bug, enhancement, change request, module classification,
   search existing requirements, review previously recorded requirements,
-  or asks to scan / discover / sync / refresh the project's modules.
+  or asks to scan / discover / sync / refresh the project's modules. Also use it before analyzing
+  or explaining how existing code, a screen, menu, flow or module works, to reuse a saved analysis
+  instead of re-reading the code.
 ---
 
 # Requirement Router
@@ -260,6 +262,10 @@ Use UTO (`arr token ... --json` / `arr uto ... --json`, or `uto_*` MCP tools) wh
 - **Universal Agent Adapter (MCP auto-setup)**: `arr adapter detect --json`, `arr adapter generate --json`, `arr adapter status --json`, `arr adapter apply --dry-run --json`, and (only with explicit user approval) `arr adapter apply --confirm --json` or `arr adapter rollback --confirm --json`
 
 Never truncate or summarize away protected Business Rules, `.resx` files, `AGENTS.md`, or requirements; when uncertain, return full original output.
+
+## 5a. Analysis Cache (reuse instead of re-analyzing)
+
+When asked to analyze or explain existing code (e.g. "analyze the code flow and data display logic of menu X"), do **not** start reading code and do **not** write a new `report.md`. Run `arr analysis find --query "..." --json` first and follow `data.decision` (`use_cached` / `update_incremental` / `analyze_new`). One canonical file per subject is shared by every agent. Full procedure, source kinds (code via Git, documents, web links) and freshness rules: [references/analysis-cache.md](references/analysis-cache.md).
 
 ## 6. Safety Boundaries
 

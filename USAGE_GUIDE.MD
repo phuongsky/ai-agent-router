@@ -10,6 +10,7 @@
 - **Ghi chép yêu cầu tự động từ khung chat:** Bạn mô tả tính năng hoặc lỗi bằng tiếng Việt/Anh, AI tự phân loại đúng phân hệ (`students`, `teachers`, `finance`...), kiểm tra trùng lặp và lưu vào file Markdown gọn gàng.
 - **Tự lập bảng phân tích & checklist kiểm thử:** Mỗi phân hệ luôn có đủ file danh sách yêu cầu và file kế hoạch triển khai đi kèm.
 - **Quản trị quy tắc nghiệp vụ & điều tra lỗi (Governance Packs):** Lưu các quy tắc "bất khả xâm phạm" của công ty và bộ hướng dẫn giúp AI điều tra nguyên nhân lỗi có bằng chứng rõ ràng, không suy đoán bừa.
+- **Lưu & dùng lại kết quả phân tích luồng code (`arr analysis`):** Khi hỏi AI về luồng xử lý của màn hình/menu, AI tra bộ nhớ phân tích sẵn (`.doc/modules/`) và chỉ đọc lại phần code vừa thay đổi — dùng chung cho mọi phiên chat, không tạo nhiều file `report.md` rác.
 - **Tiết kiệm token cho AI (UTO):** Nén log lỗi dài (giữ nguyên lỗi quan trọng), tìm nhanh đúng đoạn cần đọc, kiểm toán file mật không bị lộ.
 - **Kết nối đa công cụ AI (Adapter):** Tự nhận diện và cấu hình an toàn cho **Antigravity**, **Claude Code**, **Codex** mà không ghi đè thiết lập cũ của bạn.
 
@@ -36,6 +37,22 @@ uv tool install --force --editable "e:\Project\ai-requirement-router-ce"
 Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\requirement-router\*" -Destination "$env:USERPROFILE\.agents\skills\requirement-router\" -Recurse -Force
 Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\arr-investigation\*" -Destination "$env:USERPROFILE\.agents\skills\arr-investigation\" -Recurse -Force
 ```
+
+### Cách C: Cập nhật bản mới từ GitHub cho một dự án khác
+*(Sau khi bạn đã commit & push thay đổi lên GitHub `phuongsky/ai-agent-router`)*:
+
+```powershell
+# 1. Cập nhật bộ Skill (chọn 1 trong 2 dòng):
+npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -g -y   # Toàn máy (~/.agents/skills/)
+npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y      # Riêng dự án hiện tại (.agents/skills/)
+
+# 2. Cập nhật lệnh `arr` toàn cục lên bản mới nhất trên GitHub:
+uv tool install --force git+https://github.com/phuongsky/ai-agent-router
+
+# 3. Đứng tại thư mục gốc dự án khác, đồng bộ lại Governance & AGENTS.md:
+arr governance sync
+```
+*(Nếu dự án khác là dự án mới chưa cài governance bao giờ, chạy 3 lệnh ở mục 3 bên dưới thay cho `arr governance sync`.)*
 
 *(Nếu chưa cài `arr` toàn cục, ở các ví dụ dưới bạn chỉ cần thay `arr` bằng `uvx --from git+https://github.com/phuongsky/ai-agent-router arr`.)*
 
@@ -95,7 +112,17 @@ Mọi tài liệu nằm trong `.requirement-router/governance/` (gồm `.sleuth/
 
 > **Mẹo an toàn:** Các file bạn tự ghi kiến thức nghiệp vụ (như `domains/students/context.md`) được bảo vệ bằng mã kiểm tra `.arr-lock.json` — lệnh `sync` hay `pack add` chạy lại sẽ không bao giờ ghi đè mất công sức của bạn (chỉ ghi đè nếu bạn chủ động thêm `--force`).
 
-### D. Tiết kiệm Token & Bảo vệ dữ liệu (UTO)
+### D. Bộ nhớ Phân tích luồng code dùng chung (`arr analysis`)
+Lưu **1 file phân tích chuẩn duy nhất** cho mỗi chủ đề tại `.requirement-router/governance/.doc/modules/<module>/<subject>.md` kèm kiểm tra độ mới (theo Git hash code, SHA-256 file Word/PDF/Excel và TTL link web).
+
+| Muốn làm gì | Lệnh thực hiện | Giải thích đơn giản |
+|---|---|---|
+| Tìm phân tích có sẵn trước khi đọc code | `arr analysis find --query "luồng menu điểm danh"` | Trả `use_cached` (dùng luôn TL;DR), `update_incremental` (chỉ đọc phần code đổi), hoặc `analyze_new` |
+| Kiểm tra phân tích cũ còn mới không | `arr analysis check --subject menu-x-flow` | Báo `fresh` hoặc `stale` kèm danh sách file đã sửa và lệnh `git diff` |
+| Lưu / cập nhật phân tích chuẩn | `arr analysis save --module students --subject menu-x-flow --source src/... --body-file note.md` | Cần có mục `## TL;DR` (tối đa 40 dòng); tự cập nhật bảng chỉ mục `_index.md` |
+| Liệt kê / tạo lại bảng mục lục | `arr analysis list --check` / `arr analysis index` | Xem tất cả bài phân tích và tình trạng mới/cũ của chúng |
+
+### E. Tiết kiệm Token & Bảo vệ dữ liệu (UTO)
 | Muốn làm gì | Lệnh thực hiện | Tác dụng |
 |---|---|---|
 | Kiểm tra môi trường & công cụ đi kèm | `arr token doctor --workspace .` | Kiểm tra Python, database thống kê, `rtk`, `repomix`, `git` |
@@ -106,8 +133,8 @@ Mọi tài liệu nằm trong `.requirement-router/governance/` (gồm `.sleuth/
 | Tìm nhanh code theo từ khóa | `arr token search --query "StudentService" --workspace .` | Chỉ trả về vài dòng quanh vị trí khớp, bỏ qua file mật & thư mục rác |
 | Đọc ghi chú nhớ dự án & xem thống kê | `arr token memory` / `arr token stats` | Tra cứu file JSONL ghi nhớ cục bộ và số token đã tiết kiệm |
 
-### E. Tự động nối MCP cho nhiều AI IDE (Universal Agent Adapter)
-Giúp Antigravity, Claude Code và Codex có sẵn 10 tool trực tiếp (`arr_*` và `uto_*`) trong chat mà không phải gõ lệnh nhiều.
+### F. Tự động nối MCP cho nhiều AI IDE (Universal Agent Adapter)
+Giúp Antigravity, Claude Code và Codex có sẵn 13 tool trực tiếp (`arr_*` và `uto_*`) trong chat mà không phải gõ lệnh nhiều.
 
 ```powershell
 # Bước 1: Kiểm tra máy đang có IDE nào (Antigravity, Claude Code, Codex)
@@ -140,6 +167,9 @@ Sau khi chạy mục 3 ở trên, bạn chỉ cần gõ yêu cầu bình thườ
   → AI tự phân loại vào `students`, tạo mã `REQ-STU-...` và cập nhật bảng kế hoạch.
 - **Kiểm tra yêu cầu cũ:**  
   *"Kiểm tra xem dự án đã có yêu cầu nào về ngày sinh học viên chưa."*
+- **Phân tích luồng hoạt động của màn hình / tính năng (tự dùng lại cache nếu đã phân tích):**  
+  *"Phân tích luồng code và logic hiển thị dữ liệu của menu điểm danh."*  
+  → AI tự tra `arr analysis find` trước: nếu còn mới thì trả lời ngay từ `TL;DR`; nếu code thay đổi thì chỉ đọc phần diff rồi cập nhật 1 file chuẩn trong `.doc/modules/`.
 - **Điều tra lỗi nhanh bằng tiền tố rút gọn (không cần nhắc `.investigation/` hay `cases/`):**  
   `arr-investigation/ tại sao tỷ lệ chuyên cần lớp học hiển thị sai ở module classes`  
   *(hoặc `/arr-investigation tại sao tỷ lệ chuyên cần lớp học hiển thị sai ở module classes`)*  

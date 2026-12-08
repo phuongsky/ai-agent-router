@@ -12,6 +12,16 @@ Autonomous Chat Capture Rule (CRITICAL — ZERO-PROMPT AUTO-SAVE):
   - Consult `.requirement-router/requirements/_routing-rules.md` (and `_index.md`) for routing dictionary and module keywords if available.
   - Only ask clarifying questions if `arr classify` returns `status == "needs_clarification"` or confidence is low (< 70%).
 
+Analysis Cache Rule (CRITICAL — LOOKUP BEFORE ANALYZE):
+- Before analyzing how existing code, a screen/menu, a flow or a module works, run `arr analysis find --query "<keywords>"` and follow its `decision`:
+  - `use_cached`: answer from the hit's `tldr`; open the saved file only for details. Do NOT re-read the source code and do NOT create a new report file.
+  - `update_incremental`: re-read ONLY `stale_sources` (use `delta.diff_cmd` for code), edit the saved file, then `arr analysis save --base-version <version>`.
+  - `analyze_new`: analyze, then persist ONE file with `arr analysis save --module <mod> --subject <slug> --source <file|url> ... --body-file <md>` (the body needs a `## TL;DR` section of at most 40 lines).
+- NEVER write `report.md`, `analysis.md` or similar into the working directory; one canonical file per subject lives under `.requirement-router/governance/.doc/modules/<module>/`.
+- List every file the analysis relied on with `--source`: code files, documents kept in the repo (`.docx`, `.pdf`, `.xlsx`, ...) and web links (`https://...`). Do not copy those documents into `.doc/`; they are referenced and hash-checked in place.
+- Saving re-baselines all sources: only save after accounting for every `stale_sources` entry.
+- Web links are only verified offline (TTL) unless the user explicitly allows `arr analysis check --online`.
+
 Required sequence:
 1. Resolve the active registered project (`arr list-modules --json`, or bootstrap an unregistered workspace with `arr register . --json`, which automatically scans the codebase, registers discovered modules, and suggests initializing Business Rule Governance via `arr governance init`); check `arr list-projects --json` and ask if ambiguous.
 2. Inspect its module registry (`arr list-modules --json`) and search existing requirements (`arr search --query "..." --json`) to check for duplicates.
