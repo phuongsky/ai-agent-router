@@ -323,35 +323,72 @@ class CoreTestCase(unittest.TestCase):
         proj_dir.mkdir()
         core.register_project("ctx-app", "Ctx App", str(proj_dir))
 
-        # 1. Create AGENTS.md
-        res = core.sync_context("ctx-app", targets=["AGENTS.md"])
+        # 1. Missing targets default into hidden tool folders (.agent, .claude, .gemini, .codex)
+        res = core.sync_context("ctx-app", targets=["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEX.md"])
         self.assertEqual(res["project_id"], "ctx-app")
-        self.assertIn("AGENTS.md", res["targets_created"])
-        agents_content = (proj_dir / "AGENTS.md").read_text(encoding="utf-8")
+        for expected in (".agent/AGENTS.md", ".claude/CLAUDE.md", ".gemini/GEMINI.md", ".codex/CODEX.md"):
+            self.assertIn(expected, res["targets_created"])
+            self.assertTrue((proj_dir / expected).is_file())
+
+        agents_content = (proj_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("<!-- arr:begin v1 -->", agents_content)
         self.assertIn("<!-- arr:end -->", agents_content)
         self.assertIn("Requirements Index", agents_content)
 
-        # 2. Update AGENTS.md with additional content preserved and outdated block
+        claude_content = (proj_dir / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
+        gemini_content = (proj_dir / ".gemini" / "GEMINI.md").read_text(encoding="utf-8")
+        self.assertIn("@../.agent/AGENTS.md", claude_content)
+        self.assertIn("@../.agent/AGENTS.md", gemini_content)
+
+        # Requirements _index.md links dynamically to .agent/AGENTS.md
+        core.ensure_requirements_meta_files("ctx-app", create_if_missing=True)
+        idx_text = (proj_dir / ".requirement-router" / "requirements" / "_index.md").read_text(encoding="utf-8")
+        self.assertIn("(../../.agent/AGENTS.md)", idx_text)
+
+        # Sync status points at the resolved .agent/AGENTS.md target
+        status_res = core.get_sync_status("ctx-app")
+        self.assertEqual(status_res["context_block"]["target"], ".agent/AGENTS.md")
+        self.assertTrue(status_res["context_block"]["exists"])
+
+        # 2. Update existing .agent/AGENTS.md preserves surrounding content
         outdated_block = agents_content.replace("Requirements Index", "Old Index")
-        (proj_dir / "AGENTS.md").write_text("# Top Header\n\n" + outdated_block + "\n# Bottom Notes", encoding="utf-8")
+        (proj_dir / ".agent" / "AGENTS.md").write_text(
+            "# Top Header\n\n" + outdated_block + "\n# Bottom Notes", encoding="utf-8"
+        )
         res_update = core.sync_context("ctx-app", targets=["AGENTS.md"])
-        self.assertIn("AGENTS.md", res_update["targets_updated"])
-        updated_content = (proj_dir / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn(".agent/AGENTS.md", res_update["targets_updated"])
+        updated_content = (proj_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertTrue(updated_content.startswith("# Top Header"))
         self.assertTrue(updated_content.endswith("# Bottom Notes"))
         self.assertIn("Requirements Index", updated_content)
 
-        # 3. Secondary target import
-        res_claude = core.sync_context("ctx-app", targets=["CLAUDE.md"])
-        self.assertIn("CLAUDE.md", res_claude["targets_created"])
-        claude_content = (proj_dir / "CLAUDE.md").read_text(encoding="utf-8")
-        self.assertIn("@AGENTS.md", claude_content)
-
-        # 4. Corrupted marker raises
-        (proj_dir / "AGENTS.md").write_text("<!-- arr:begin v1 --> missing end", encoding="utf-8")
+        # 3. Corrupted marker raises
+        (proj_dir / ".agent" / "AGENTS.md").write_text("<!-- arr:begin v1 --> missing end", encoding="utf-8")
         with self.assertRaises(core.RouterError):
             core.sync_context("ctx-app", targets=["AGENTS.md"])
+
+    def test_sync_context_discovers_existing_files_across_codebase(self) -> None:
+        proj_dir = self.tmp_path / "discover-app"
+        proj_dir.mkdir()
+        (proj_dir / "node_modules" / "pkg").mkdir(parents=True)
+        (proj_dir / "node_modules" / "pkg" / "AGENTS.md").write_text("# Ignore me\n", encoding="utf-8")
+        (proj_dir / "AGENTS.md").write_text("# Root Agents\n", encoding="utf-8")
+        (proj_dir / "docs").mkdir()
+        (proj_dir / "docs" / "claude.md").write_text("# Docs Claude\n", encoding="utf-8")
+        core.register_project("discover-app", "Discover App", str(proj_dir))
+
+        res = core.sync_context("discover-app", targets=["AGENTS.md", "CLAUDE.md", "GEMINI.md"])
+        self.assertIn("AGENTS.md", res["targets_updated"])
+        self.assertIn("docs/claude.md", res["targets_updated"])
+        self.assertIn(".gemini/GEMINI.md", res["targets_created"])
+        self.assertNotIn("node_modules/pkg/AGENTS.md", res["targets_updated"])
+        self.assertEqual((proj_dir / "node_modules" / "pkg" / "AGENTS.md").read_text(encoding="utf-8"), "# Ignore me\n")
+
+        self.assertIn("@../AGENTS.md", (proj_dir / "docs" / "claude.md").read_text(encoding="utf-8"))
+        self.assertIn("@../AGENTS.md", (proj_dir / ".gemini" / "GEMINI.md").read_text(encoding="utf-8"))
+        core.ensure_requirements_meta_files("discover-app", create_if_missing=True)
+        idx_text = (proj_dir / ".requirement-router" / "requirements" / "_index.md").read_text(encoding="utf-8")
+        self.assertIn("(../../AGENTS.md)", idx_text)
 
     def test_export_requirements(self) -> None:
         proj_dir = self.tmp_path / "export-app"

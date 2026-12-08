@@ -38,13 +38,13 @@ If two developers concurrently create requirements in the same module on differe
 
 ## 3. Synchronizing Agent Context (`arr sync context`)
 
-Different AI tools discover project context through specific entrypoint files in the workspace root:
+Different AI tools discover project context through dedicated files in the workspace. When running `arr sync context --targets ...`, bare filenames first scan the project codebase (skipping `.git`, `node_modules`, `.venv`, `.requirement-router`) and update every matching file in place; if not found, each file is created inside its hidden folder (`.agent/`, `.claude/`, `.gemini/`, `.<name>/`, etc.) with a relative `@...` import pointing to `AGENTS.md`:
 
-| Agent / Tool | Context File | Sync Strategy |
+| Agent / Tool | Context File (when created) | Sync Strategy |
 |---|---|---|
-| **Codex CLI**, **Cursor**, **Amp** | `AGENTS.md` | Direct managed block: `<!-- arr:begin v1 --> ... <!-- arr:end -->` |
-| **Claude Code** | `CLAUDE.md` | Import `@AGENTS.md` (or `--inline` full block) |
-| **Gemini CLI** | `GEMINI.md` | Import `@AGENTS.md` (or `--inline` full block) |
+| **Codex CLI**, **Cursor**, **Amp** | `.agent/AGENTS.md` (or existing match) | Direct managed block: `<!-- arr:begin v1 --> ... <!-- arr:end -->` |
+| **Claude Code** | `.claude/CLAUDE.md` (or existing match) | Relative import `@../.agent/AGENTS.md` / `@../AGENTS.md` (or `--inline` full block) |
+| **Gemini CLI** | `.gemini/GEMINI.md` (or existing match) | Relative import `@../.agent/AGENTS.md` / `@../AGENTS.md` (or `--inline` full block) |
 
 ### Managed Block Format
 

@@ -229,7 +229,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertNotIn("<!-- arr:begin", gov_readme)
         self.assertIn("`investigation`", gov_readme)
 
-        agents_md = (self.project_dir / "AGENTS.md").read_text(encoding="utf-8")
+        agents_md = (self.project_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("<!-- arr:begin v1 -->", agents_md)
         self.assertIn(".requirement-router/governance/AGENTS.md", agents_md)
         self.assertIn("`investigation`", agents_md)

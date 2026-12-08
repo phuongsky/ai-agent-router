@@ -1027,8 +1027,12 @@ def get_sync_status(project_id: str) -> dict[str, Any]:
         if len(locs) > 1
     ]
 
-    # Check context block in AGENTS.md
-    agents_path = root / "AGENTS.md"
+    # Check context block in AGENTS.md (root, .agent/, or anywhere in codebase)
+    agents_path = resolve_primary_agents_path(root)
+    try:
+        agents_target = agents_path.relative_to(root).as_posix()
+    except ValueError:
+        agents_target = "AGENTS.md"
     block_exists = False
     block_stale = True
     if agents_path.is_file():
@@ -1054,7 +1058,7 @@ def get_sync_status(project_id: str) -> dict[str, Any]:
         "context_block": {
             "exists": block_exists,
             "stale": block_stale,
-            "target": "AGENTS.md",
+            "target": agents_target,
         },
     }
 
@@ -1110,60 +1114,155 @@ def _render_context_block(modules: list[dict[str, Any]], root: Path | None = Non
     return "\n".join(lines)
 
 
+_CONTEXT_SKIP_DIRS = frozenset({
+    CONFIG_NAME, ".git", "node_modules", ".venv", "venv", "__pycache__",
+    "dist", "build", ".pytest_cache", ".ruff_cache", ".mypy_cache",
+    ".tox", ".eggs", "coverage", ".next", ".nuxt", "target", "bin", "obj",
+    ".vs", ".idea",
+})
+
+
+def _default_context_folder(filename: str) -> str:
+    """Return the hidden directory used when creating a missing context file."""
+    stem = re.sub(r"[^a-z0-9_-]", "", Path(filename).stem.lower())
+    if stem in ("agent", "agents"):
+        return ".agent"
+    return f".{stem}" if stem else ".agent"
+
+
+def _is_primary_agents_name(filename: str) -> bool:
+    return Path(filename).name.upper() in ("AGENTS.MD", "AGENT.MD")
+
+
+def find_context_files(root: Path, target_spec: str) -> list[Path]:
+    """Find existing context files in `root` matching `target_spec` (respecting skip dirs)."""
+    clean = target_spec.strip()
+    if not clean:
+        return []
+    if "/" in clean or "\\" in clean:
+        candidate = safe_path(root, clean)
+        return [candidate] if candidate.is_file() else []
+
+    target_lower = clean.lower()
+    matches: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if d not in _CONTEXT_SKIP_DIRS and not (Path(dirpath) / d).is_symlink()
+        )
+        for fname in filenames:
+            if fname.lower() != target_lower:
+                continue
+            cand = Path(dirpath) / fname
+            if cand.is_symlink():
+                continue
+            try:
+                rel = cand.relative_to(root).as_posix()
+                safe_path(root, rel)
+            except (UnsafePath, ValueError):
+                continue
+            matches.append(cand)
+    matches.sort(key=lambda p: (len(p.relative_to(root).parts), p.relative_to(root).as_posix()))
+    return matches
+
+
+def _resolve_context_target_paths(root: Path, target_spec: str) -> list[Path]:
+    """Resolve existing paths in codebase or map bare filenames to default hidden folders."""
+    clean = target_spec.strip()
+    if not clean:
+        return []
+    if "/" in clean or "\\" in clean:
+        return [safe_path(root, clean)]
+    found = find_context_files(root, clean)
+    if found:
+        return found
+    default_rel = f"{_default_context_folder(clean)}/{clean}"
+    return [safe_path(root, default_rel)]
+
+
+def resolve_primary_agents_path(
+    root: Path,
+    candidates: list[Path] | None = None,
+) -> Path:
+    """Return the canonical AGENTS.md path in `root` (existing match or `.agent/AGENTS.md`)."""
+    existing = find_context_files(root, "AGENTS.md")
+    if existing:
+        return existing[0]
+    if candidates:
+        return candidates[0]
+    return safe_path(root, ".agent/AGENTS.md")
+
+
 def sync_context(
     project_id: str,
     targets: list[str] | None = None,
     inline: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Inject or update managed context block in AGENTS.md, CLAUDE.md, and GEMINI.md."""
+    """Inject or update managed context block in discovered or hidden-folder context files."""
     project = get_project(project_id)
     root = Path(project["root"]).resolve()
     modules_data = get_modules(project)
 
-    target_list = targets or ["AGENTS.md"]
+    target_list = [t.strip() for t in (targets or ["AGENTS.md"]) if t.strip()]
     targets_updated: list[str] = []
     targets_created: list[str] = []
 
-    full_block = _render_context_block(modules_data, root=root)
-    import_block = "<!-- arr:begin v1 -->\n@AGENTS.md\n<!-- arr:end -->"
+    resolved_groups: list[list[Path]] = [_resolve_context_target_paths(root, t) for t in target_list]
+    primary_candidates = [
+        p
+        for raw, paths in zip(target_list, resolved_groups, strict=True)
+        if _is_primary_agents_name(raw)
+        for p in paths
+    ]
+    primary_agents_path = resolve_primary_agents_path(root, candidates=primary_candidates)
 
+    full_block = _render_context_block(modules_data, root=root)
     marker_re = re.compile(r"<!-- arr:begin.*?-->.*?<!-- arr:end -->", re.DOTALL)
 
-    for target_name in target_list:
-        clean_target = target_name.strip()
-        if not clean_target:
-            continue
-        target_path = safe_path(root, clean_target)
-        is_primary = clean_target.upper() == "AGENTS.MD"
-        block_to_inject = full_block if (is_primary or inline) else import_block
+    seen_paths: set[Path] = set()
+    for paths in resolved_groups:
+        for target_path in paths:
+            if target_path in seen_paths:
+                continue
+            seen_paths.add(target_path)
 
-        if not target_path.exists():
-            if not dry_run:
-                target_path.parent.mkdir(parents=True, exist_ok=True)
-                target_path.write_text(block_to_inject + "\n", encoding="utf-8")
-            targets_created.append(clean_target)
-            continue
+            rel_target = target_path.relative_to(root).as_posix()
+            is_primary = _is_primary_agents_name(target_path.name)
+            if is_primary or inline:
+                block_to_inject = full_block
+            else:
+                rel_import = os.path.relpath(primary_agents_path, target_path.parent)
+                rel_import = rel_import.replace("\\", "/")
+                block_to_inject = f"<!-- arr:begin v1 -->\n@{rel_import}\n<!-- arr:end -->"
 
-        content = target_path.read_text(encoding="utf-8")
-        has_begin = "<!-- arr:begin" in content
-        has_end = "<!-- arr:end -->" in content
+            if not target_path.exists():
+                if not dry_run:
+                    target_path.parent.mkdir(parents=True, exist_ok=True)
+                    target_path.write_text(block_to_inject + "\n", encoding="utf-8")
+                targets_created.append(rel_target)
+                continue
 
-        if (has_begin and not has_end) or (has_end and not has_begin):
-            raise RouterError(
-                f"Marker corrupted in {clean_target}: found begin without end or vice-versa (MARKER_CORRUPT)."
-            )
+            content = target_path.read_text(encoding="utf-8")
+            has_begin = "<!-- arr:begin" in content
+            has_end = "<!-- arr:end -->" in content
 
-        if has_begin and has_end:
-            new_content = marker_re.sub(block_to_inject, content)
-        else:
-            delimiter = "\n\n" if content.endswith("\n") else "\n\n\n"
-            new_content = content + delimiter + block_to_inject + "\n"
+            if (has_begin and not has_end) or (has_end and not has_begin):
+                raise RouterError(
+                    f"Marker corrupted in {rel_target}: "
+                    "found begin without end or vice-versa (MARKER_CORRUPT)."
+                )
 
-        if new_content != content:
-            if not dry_run:
-                target_path.write_text(new_content, encoding="utf-8")
-            targets_updated.append(clean_target)
+            if has_begin and has_end:
+                new_content = marker_re.sub(block_to_inject, content)
+            else:
+                delimiter = "\n\n" if content.endswith("\n") else "\n\n\n"
+                new_content = content + delimiter + block_to_inject + "\n"
+
+            if new_content != content:
+                if not dry_run:
+                    target_path.write_text(new_content, encoding="utf-8")
+                targets_updated.append(rel_target)
 
     block_bytes = len(full_block.encode("utf-8"))
     size_warning = "Block size exceeds 2 KiB recommendation." if block_bytes > 2048 else None
@@ -1643,6 +1742,8 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
     else:
         lines.append("| — | *Chưa có yêu cầu nào được ghi nhận* | — | — | — | — |")
 
+    agents_target = resolve_primary_agents_path(root)
+    rel_agents = os.path.relpath(agents_target, req_dir).replace("\\", "/")
     lines.extend([
         "",
         "---",
@@ -1651,7 +1752,7 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
         "",
         "- 🧭 [Từ điển quy tắc định tuyến & Hướng dẫn tự động ghi yêu cầu](_routing-rules.md)",
         "- 📋 [Quy tắc quản trị nghiệp vụ (Business Rule Governance)](../governance/business-rules/README.md)",
-        "- 🤖 [Chỉ thị AI Agent (.agents/requirement-router hoặc AGENTS.md)](../../AGENTS.md)",
+        f"- 🤖 [Chỉ thị AI Agent (.agents/requirement-router hoặc AGENTS.md)]({rel_agents})",
         "",
     ])
 

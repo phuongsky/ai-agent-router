@@ -38,21 +38,23 @@ Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\requirement-router\*
 Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\arr-investigation\*" -Destination "$env:USERPROFILE\.agents\skills\arr-investigation\" -Recurse -Force
 ```
 
-### Cách C: Cập nhật bản mới từ GitHub cho một dự án khác
+### Cách C: Cập nhật bản mới (gồm `arr analysis` & `arr-investigation`) cho dự án khác
 *(Sau khi bạn đã commit & push thay đổi lên GitHub `phuongsky/ai-agent-router`)*:
 
 ```powershell
-# 1. Cập nhật bộ Skill (chọn 1 trong 2 dòng):
+# 1. Cập nhật bộ Skill mới nhất từ GitHub (chọn 1 trong 2 dòng):
 npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -g -y   # Toàn máy (~/.agents/skills/)
 npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y      # Riêng dự án hiện tại (.agents/skills/)
 
-# 2. Cập nhật lệnh `arr` toàn cục lên bản mới nhất trên GitHub:
+# 2. Cập nhật CLI `arr` (và MCP server `arr-mcp`) toàn cục lên bản mới nhất trên GitHub:
 uv tool install --force git+https://github.com/phuongsky/ai-agent-router
 
-# 3. Đứng tại thư mục gốc dự án khác, đồng bộ lại Governance & AGENTS.md:
-arr governance sync
+# 3. Đứng tại thư mục gốc dự án khác, chạy đồng bộ:
+arr governance sync                                      # Cập nhật Governance Packs (_base/.investigation) + AGENTS.md (nếu đã init governance)
+arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md # (Tùy chọn) Chèn rule `arr analysis` vào thêm CLAUDE.md / GEMINI.md
 ```
-*(Nếu dự án khác là dự án mới chưa cài governance bao giờ, chạy 3 lệnh ở mục 3 bên dưới thay cho `arr governance sync`.)*
+- **Nếu dự án khác chưa từng cài Governance:** thay dòng `arr governance sync` bằng 3 lệnh ở mục 3 bên dưới (`arr register .`, `arr governance init`, `arr governance pack add investigation`).
+- **Nếu có dùng MCP trong IDE:** sau bước 2 hãy **Reload / Restart MCP Server** (hoặc mở lại cửa sổ chat IDE) để nhận đủ 13 tool mới (gồm 3 tool `arr_analysis_*`).
 
 *(Nếu chưa cài `arr` toàn cục, ở các ví dụ dưới bạn chỉ cần thay `arr` bằng `uvx --from git+https://github.com/phuongsky/ai-agent-router arr`.)*
 
@@ -95,7 +97,7 @@ Mọi tài liệu lưu gọn trong thư mục `.requirement-router/requirements/
 | Muốn làm gì | Lệnh thực hiện | Kết quả |
 |---|---|---|
 | Kiểm tra file nào chưa commit / trùng mã | `arr sync status` | Báo trạng thái Git của từng file yêu cầu |
-| Đồng bộ bản đồ phân hệ cho mọi AI IDE | `arr sync context` | Cập nhật mục chỉ dẫn vào `AGENTS.md` (hỗ trợ cả `CLAUDE.md`, `GEMINI.md`) |
+| Đồng bộ bản đồ phân hệ cho mọi AI IDE | `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md` | Tự tìm file trong dự án để cập nhật; nếu chưa có thì tự tạo thư mục `.agent/`, `.claude/`, `.gemini/` (kèm link `@...` tương đối) |
 | Gom toàn bộ yêu cầu thành 1 file | `arr export --bundle` | Xuất `.requirement-router/export/requirements-bundle.md` để gửi sếp/đọc trên web AI |
 
 ### C. Quản trị quy tắc & Gói điều tra (Governance Packs)

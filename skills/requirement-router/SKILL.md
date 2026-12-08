@@ -235,7 +235,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync context --d
 uvx --from git+https://github.com/phuongsky/ai-agent-router arr sync context --json
 ```
 
-- Default target is `AGENTS.md`. Add `--targets AGENTS.md,CLAUDE.md,GEMINI.md` if the team uses Claude Code or Gemini CLI (those two receive an `@AGENTS.md` import; use `--inline` if an import is not honored).
+- Default target is `AGENTS.md` (discovers existing matches in the codebase, or creates `.agent/AGENTS.md` if absent). Add `--targets AGENTS.md,CLAUDE.md,GEMINI.md` if the team uses Claude Code or Gemini CLI (discovers existing files anywhere in the project or creates `.claude/CLAUDE.md`, `.gemini/GEMINI.md`, etc., injecting a relative `@...` import such as `@../.agent/AGENTS.md`; pass `--inline` if an import is not honored).
 - Ask the user once before creating or first modifying a target file, showing the `--dry-run` result. When the managed block already exists, refreshing it after module changes needs no new confirmation; report what changed.
 - Only text between the `arr:begin` / `arr:end` markers is ever changed. On `MARKER_CORRUPT`, stop and ask the user.
 - Report `size_warning` if present.

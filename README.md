@@ -196,7 +196,7 @@ when running without a local install.
 | `save` | — | Validate classification, check duplicates, and atomically append Markdown requirement | `arr save --module students --title "Add birth-date column" --type ui --criteria "Column visible" --json` |
 | `search` | — | Diacritic- and case-insensitive search across saved project requirement files | `arr search --query "birth-date" --limit 20 --json` |
 | `sync status` | — | Inspect Git sharing state, uncommitted files, and duplicate requirement IDs | `arr sync status --json` |
-| `sync context` | — | Inject/refresh managed requirements index into `AGENTS.md` (and `@AGENTS.md` into `CLAUDE.md`, `GEMINI.md`) | `arr sync context --json` |
+| `sync context` | — | Find & update context files across codebase or create in `.agent/` / `.claude/` / `.gemini/` | `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md --json` |
 | `export` | — | Consolidate all module requirements into a single Markdown bundle for cloud/docs | `arr export --bundle --json` |
 | `governance` | — | Manage Business Rule Governance & modular Governance Packs (`init`, `pack list/add`, `sync`, `validate`, `status`) | `arr governance pack add investigation --json` |
 | `analysis` | — | Analysis cache: `find` an existing analysis before analyzing, `check` freshness (Git/doc hashes, link TTL), `save` ONE canonical file per subject | `arr analysis find --query "menu X display flow" --json` |
@@ -224,7 +224,7 @@ when running without a local install.
 - **`arr sync status [--project PROJECT_ID] [--json]`**
   Reports Git tracking status of requirements files, duplicate sequence IDs between branches, and agent context block freshness.
 - **`arr sync context [--project PROJECT_ID] [--targets TARGETS] [--inline] [--dry-run] [--json]`**
-  Updates the deterministic managed block `<!-- arr:begin v1 --> ... <!-- arr:end -->` in `AGENTS.md` (and imports for `CLAUDE.md`, `GEMINI.md`).
+  Scans the project codebase to update matching `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, etc. in place, or creates missing targets inside hidden folders (`.agent/AGENTS.md`, `.claude/CLAUDE.md`, `.gemini/GEMINI.md`, `.<name>/<FILE>.md`) with a relative `@...` import (`@../.agent/AGENTS.md` or `@../AGENTS.md`) bounded by `<!-- arr:begin v1 --> ... <!-- arr:end -->`.
 - **`arr export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [--json]`**
   Consolidates all module requirements into `.requirement-router/export/requirements-bundle.md` (or custom `--output`).
 - **`arr governance (init|pack list|pack add|sync|validate|status) [options] [--json]`**

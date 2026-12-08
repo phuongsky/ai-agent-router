@@ -165,10 +165,21 @@ def build_parser() -> argparse.ArgumentParser:
     sync_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     _add_json_flag(sync_status_p)
 
-    sync_ctx_p = sync_sub.add_parser("context", help="Inject or update managed context block in AGENTS.md")
+    sync_ctx_p = sync_sub.add_parser(
+        "context",
+        help="Inject or update managed context blocks (discovers existing or creates in .agent/.claude/.gemini)",
+    )
     sync_ctx_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
-    sync_ctx_p.add_argument("--targets", default="AGENTS.md", help="Comma-separated target context files (default: AGENTS.md)")
-    sync_ctx_p.add_argument("--inline", action="store_true", help="Inline full index into secondary targets instead of @AGENTS.md")
+    sync_ctx_p.add_argument(
+        "--targets",
+        default="AGENTS.md",
+        help="Comma-separated target context files (default: AGENTS.md -> .agent/AGENTS.md if missing)",
+    )
+    sync_ctx_p.add_argument(
+        "--inline",
+        action="store_true",
+        help="Inline full index into secondary targets instead of relative @... import",
+    )
     sync_ctx_p.add_argument("--dry-run", action="store_true", help="Validate and report without writing to disk")
     _add_json_flag(sync_ctx_p)
 
@@ -654,7 +665,7 @@ def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
             force=getattr(args, "force", False),
             dry_run=dry_run,
         )
-        if not dry_run and (root / "AGENTS.md").is_file():
+        if not dry_run and core.find_context_files(root, "AGENTS.md"):
             core.sync_context(project["id"])
         return res
 

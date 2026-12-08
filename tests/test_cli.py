@@ -578,7 +578,7 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertTrue(payload["success"])
         self.assertFalse(payload["data"]["dry_run"])
-        self.assertTrue((self.project_dir / "AGENTS.md").is_file())
+        self.assertTrue((self.project_dir / ".agent" / "AGENTS.md").is_file())
 
         # 3. export dry-run and actual
         rc, payload, _ = self.run_cli(["export", "--project", "demo-crm", "--dry-run"])

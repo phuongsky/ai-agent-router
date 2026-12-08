@@ -27,7 +27,7 @@ Every generated file is classified as either **`seed`** or **`managed`**, tracke
 Agents must follow strict progressive disclosure instead of loading entire governance directories:
 
 ```text
-Root AGENTS.md (<!-- arr:begin v1 --> block)
+Root / .agent/AGENTS.md (<!-- arr:begin v1 --> block)
   -> .requirement-router/governance/AGENTS.md
   -> .requirement-router/governance/governance.json
   -> .requirement-router/governance/.ai/common/GUARDRAILS.md
