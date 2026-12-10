@@ -1027,7 +1027,7 @@ Universal Agent Adapter (UTO v1.2 / v1.3) for detecting **Antigravity**, **Claud
 1. **`arr adapter detect [--json]`**
    Detect Antigravity, Claude Code, and Codex executables and configuration paths.
 2. **`arr adapter generate [--output DIR] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
-   Generate `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml` (defaults to `%LOCALAPPDATA%\UTO\generated-configs\`, overridable via `UTO_GENERATED_DIR`). Preserves existing artifacts and never edits IDE files.
+   Generate `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml` (defaults to `%LOCALAPPDATA%\UTO\generated-configs\` on Windows or `$XDG_DATA_HOME/UTO/generated-configs/` on macOS/Linux, overridable via `UTO_GENERATED_DIR`). Preserves existing artifacts and never edits IDE files.
 3. **`arr adapter apply (--confirm | --dry-run) [--agent antigravity|claude-code|codex ...] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
    Simulate (`--dry-run`) or safely register (`--confirm`) the MCP server without overwriting existing servers or removing other entries:
    - Requires explicit `--confirm` (unless `--dry-run` is specified).

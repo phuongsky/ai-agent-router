@@ -138,7 +138,7 @@ Configures Antigravity, Claude Code, and Codex with all **13 direct MCP tools** 
 
 ```powershell
 arr adapter detect                                  # 1. Detect installed AI IDEs/CLIs
-arr adapter generate                                # 2. Write isolated preview snippets (no IDE files touched)
+arr adapter generate                                # 2. Write isolated snippets (%LOCALAPPDATA%\UTO\generated-configs\ on Windows, $XDG_DATA_HOME/UTO/generated-configs/ on macOS/Linux)
 arr adapter apply --dry-run                         # 3. Simulate changes
 arr adapter apply --agent antigravity --confirm     # 4. Apply with .uto-backup & conflict checks
 arr adapter apply --agent claude-code --workspace . --confirm

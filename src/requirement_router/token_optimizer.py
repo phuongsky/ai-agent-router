@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ._fsutil import local_state_base
+from ._paths import data_root
 from .secret_filter import SECRET_GLOBS as _SECRET_GLOBS
 from .secret_filter import SECRET_NAMES as _SECRET_NAMES
 from .secret_filter import is_secret_name, redact_text
@@ -84,7 +84,7 @@ def data_home() -> Path:
     if override:
         p = Path(override).expanduser().resolve()
     else:
-        p = local_state_base() / "UTO" / "data"
+        p = (data_root() / "UTO" / "data").expanduser().resolve()
     p.mkdir(parents=True, exist_ok=True)
     return p
 

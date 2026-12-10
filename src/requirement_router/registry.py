@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -10,9 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ._fsutil import app_home_default, atomic_write_text, file_lock
+from ._fsutil import atomic_write_text, file_lock
+from ._paths import resolve_data_path
 
-APP_HOME = app_home_default()
+APP_HOME = (
+    Path(os.environ["ARR_HOME"])
+    if os.environ.get("ARR_HOME")
+    else resolve_data_path("AIRequirementRouter")
+).expanduser().resolve()
 REGISTRY_PATH = APP_HOME / "projects.json"
 CONFIG_NAME = ".requirement-router"
 MODULES_NAME = "modules.json"

@@ -1,0 +1,358 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1d16005..0f616ec 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,7 @@
+ # Changelog
+ 
+ ## Unreleased
++- On macOS/Linux the registry, generated adapter configs and adapter journal now live under `$XDG_DATA_HOME` (default `~/.local/share`) next to the UTO data, instead of a Windows-style `~/AppData/Local`. Data already in the old location keeps being used; nothing is moved or deleted. Paths are computed in one place (`_paths.py`).
+ - Fixed lost updates when several agents run `arr save`/`arr register`/governance sync at once: shared `_fsutil` (unique temp file + fsync + `os.replace`) and cross-process file locks.
+ - Secret handling is now one module (`secret_filter`): broader secret file names, and `arr token search` redacts likely secrets in snippets. Without `UTO_WORKSPACES`, workspaces are limited to the current directory and registered projects.
+ - `arr register` no longer ignores the whole `.requirement-router/` directory (that blocked Git sharing); it ignores only temp/lock/scratch files. An existing `.requirement-router/` entry is respected as a private-mode choice.
+diff --git a/docs/token-optimizer.md b/docs/token-optimizer.md
+index 77b0e79..dd43771 100644
+--- a/docs/token-optimizer.md
++++ b/docs/token-optimizer.md
+@@ -83,9 +83,11 @@ arr adapter rollback --confirm --json
+ 
+ | What | Windows | macOS / Linux | Override |
+ |---|---|---|---|
+-| Stats DB, memory, adapter journal | `%LOCALAPPDATA%\UTO\data\` | `~/.local/share/UTO/data/` | `UTO_DATA_DIR` |
+-| Generated MCP config fragments (`adapter generate`) | `%LOCALAPPDATA%\UTO\generated-configs\` | `~/AppData/Local/UTO/generated-configs/` (a Windows-style default; set `UTO_GENERATED_DIR` to relocate) | `UTO_GENERATED_DIR` |
+-| Project registry | `%LOCALAPPDATA%\AIRequirementRouter\projects.json` | `~/AppData/Local/AIRequirementRouter/projects.json` | `ARR_HOME` |
++| Stats DB, memory, adapter journal | `%LOCALAPPDATA%\UTO\data\` | `$XDG_DATA_HOME/UTO/data/` (default `~/.local/share/UTO/data/`) | `UTO_DATA_DIR` |
++| Generated MCP config fragments (`adapter generate`) | `%LOCALAPPDATA%\UTO\generated-configs\` | `$XDG_DATA_HOME/UTO/generated-configs/` | `UTO_GENERATED_DIR` |
++| Project registry | `%LOCALAPPDATA%\AIRequirementRouter\projects.json` | `$XDG_DATA_HOME/AIRequirementRouter/projects.json` | `ARR_HOME` |
++
++Versions before this change used `~/AppData/Local/...` on macOS/Linux for the generated configs, the adapter journal and the registry. If data already exists there it is still used (nothing is moved or deleted); once the new directory exists it takes precedence. To move over, copy `~/AppData/Local/{UTO,AIRequirementRouter}` into `$XDG_DATA_HOME` (default `~/.local/share`) and remove the old folders.
+ 
+ `arr token doctor` prints the resolved data paths for your machine. Setting `UTO_DATA_DIR` also moves the generated configs next to it (`<UTO_DATA_DIR>/../generated-configs`).
+ 
+diff --git a/docs/usage.md b/docs/usage.md
+index c7342de..0511b75 100644
+--- a/docs/usage.md
++++ b/docs/usage.md
+@@ -142,7 +142,7 @@ Giúp Antigravity, Claude Code và Codex có sẵn 13 tool trực tiếp (`arr_*
+ # Bước 1: Kiểm tra máy đang có IDE nào (Antigravity, Claude Code, Codex)
+ arr adapter detect
+ 
+-# Bước 2: Sinh 3 file cấu hình mẫu ra %LOCALAPPDATA%\UTO\generated-configs\ (chưa đụng vào IDE)
++# Bước 2: Sinh 3 file cấu hình mẫu ra %LOCALAPPDATA%\UTO\generated-configs\ trên Windows, hoặc ~/.local/share/UTO/generated-configs/ trên macOS/Linux (chưa đụng vào IDE)
+ arr adapter generate
+ 
+ # Bước 3: Chạy thử để xem điều gì sẽ thay đổi (không ghi thật)
+diff --git a/skills/requirement-router/references/cli-reference.md b/skills/requirement-router/references/cli-reference.md
+index 6433315..9ffb275 100644
+--- a/skills/requirement-router/references/cli-reference.md
++++ b/skills/requirement-router/references/cli-reference.md
+@@ -1027,7 +1027,7 @@ Universal Agent Adapter (UTO v1.2 / v1.3) for detecting **Antigravity**, **Claud
+ 1. **`arr adapter detect [--json]`**
+    Detect Antigravity, Claude Code, and Codex executables and configuration paths.
+ 2. **`arr adapter generate [--output DIR] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
+-   Generate `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml` (defaults to `%LOCALAPPDATA%\UTO\generated-configs\`, overridable via `UTO_GENERATED_DIR`). Preserves existing artifacts and never edits IDE files.
++   Generate `antigravity.mcp_config.json`, `claude.project.mcp.json`, and validated `codex.config.toml` (defaults to `%LOCALAPPDATA%\UTO\generated-configs\`, or `$XDG_DATA_HOME/UTO/generated-configs/` on macOS/Linux; overridable via `UTO_GENERATED_DIR`). Preserves existing artifacts and never edits IDE files.
+ 3. **`arr adapter apply (--confirm | --dry-run) [--agent antigravity|claude-code|codex ...] [--workspace DIR] [--uvx] [--server-name NAME] [--json]`**
+    Simulate (`--dry-run`) or safely register (`--confirm`) the MCP server without overwriting existing servers or removing other entries:
+    - Requires explicit `--confirm` (unless `--dry-run` is specified).
+diff --git a/skills/requirement-router/references/token-optimizer.md b/skills/requirement-router/references/token-optimizer.md
+index 7828d74..3aa3535 100644
+--- a/skills/requirement-router/references/token-optimizer.md
++++ b/skills/requirement-router/references/token-optimizer.md
+@@ -39,7 +39,7 @@ All commands emit the standard `arr` JSON envelope:
+ ## 3. Environment Variables & Local Storage
+ 
+ - **`UTO_WORKSPACES`**: Optional `os.pathsep`-separated (`;` on Windows, `:` on POSIX) workspace root allow-list enforced by `search`, `inventory`, `audit`, and file-based `estimate`/`optimize`. When unset, only the current directory tree and registered projects are allowed. `search` also masks likely secrets in snippets (`redacted` count in each result).
+-- **`UTO_DATA_DIR`**: Optional override for UTO local storage directory. Defaults to `%LOCALAPPDATA%\UTO\data` on Windows (`~/.local/share/UTO/data` on macOS/Linux when `LOCALAPPDATA` is unset).
++- **`UTO_DATA_DIR`**: Optional override for UTO local storage directory. Defaults to `%LOCALAPPDATA%\UTO\data` on Windows (`$XDG_DATA_HOME/UTO/data`, default `~/.local/share/UTO/data`, on macOS/Linux).
+ - **Memory JSONL (`<data_home>/memory/<project>.jsonl`)**: User-curated, read-only lookup (`title`, `content`, `tags`, `updated_at`, `source`). Never store credentials, API keys, passwords, or connection strings.
+ - **Stats SQLite (`<data_home>/uto_stats.sqlite3`)**: Local `events` table tracking call counts and heuristic `chars/4` savings.
+ 
+@@ -73,7 +73,7 @@ Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates
+ | Action | Behavior | Safety Rules |
+ | --- | --- | --- |
+ | `detect` | Inspects PATH executables (`agy`, `antigravity`, `claude`, `codex`) and Windows/POSIX config directories | Read-only heuristic detection |
+-| `generate` | Writes `antigravity.mcp_config.json`, `claude.project.mcp.json`, `codex.config.toml` under `%LOCALAPPDATA%\UTO\generated-configs\` (`UTO_GENERATED_DIR` override) | Never modifies IDE files; preserves existing generated artifacts; validates TOML via stdlib `tomllib` |
++| `generate` | Writes `antigravity.mcp_config.json`, `claude.project.mcp.json`, `codex.config.toml` under `%LOCALAPPDATA%\UTO\generated-configs\` or `$XDG_DATA_HOME/UTO/generated-configs/` on macOS/Linux (`UTO_GENERATED_DIR` override) | Never modifies IDE files; preserves existing generated artifacts; validates TOML via stdlib `tomllib` |
+ | `apply` | Merges Antigravity `~/.gemini/config/mcp_config.json`, writes Claude `<workspace>/.mcp.json`, or runs `claude mcp get`→`add` / `codex mcp get`→`add` | Supports `--dry-run` (`-DryRun`) simulation; requires `--confirm` (`-Confirm`) to write; pre-checks `mcp get` and fails closed on `unknown`; creates `.uto-backup`; logs to `adapter-history.jsonl`; never hand-edits `~/.claude.json` |
+ | `rollback` | Reverts only UTO-managed MCP registrations recorded in `adapter-history.jsonl` | Supports `--dry-run`; requires `--confirm`; skips unmanaged configs; restores backup if unchanged, or removes only the UTO key if newer user servers were added later |
+ | `status` | Reports detected agents, resolved MCP server command, generated config dir, `adapter-history.jsonl` path, and `UTO_WORKSPACES` | Read-only |
+diff --git a/src/requirement_router/_paths.py b/src/requirement_router/_paths.py
+new file mode 100644
+index 0000000..a30b57f
+--- /dev/null
++++ b/src/requirement_router/_paths.py
+@@ -0,0 +1,45 @@
++"""Per-user data locations shared by the registry, UTO storage and the agent adapters.
++
++Windows:      %LOCALAPPDATA%\\<name>
++macOS/Linux:  $XDG_DATA_HOME/<name>, default ~/.local/share/<name>
++
++Earlier versions used ``~/AppData/Local`` on macOS/Linux for the registry and the adapter files. Data
++already stored there keeps being used (nothing is moved or deleted) until the new location exists.
++"""
++from __future__ import annotations
++
++import os
++import sys
++from pathlib import Path
++
++
++def data_root() -> Path:
++    """Base directory for per-user application data on this platform."""
++    local = os.environ.get("LOCALAPPDATA", "").strip()
++    if local:
++        return Path(local).expanduser()
++    if sys.platform == "win32":
++        return Path.home() / "AppData" / "Local"
++    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
++    if xdg and Path(xdg).expanduser().is_absolute():
++        return Path(xdg).expanduser()
++    return Path.home() / ".local" / "share"
++
++
++def legacy_root() -> Path | None:
++    """Old POSIX default (``~/AppData/Local``); None when it is the real data root."""
++    legacy = Path.home() / "AppData" / "Local"
++    return None if legacy == data_root() else legacy
++
++
++def resolve_data_path(*parts: str) -> Path:
++    """`data_root()/parts`, falling back to the legacy location if only that one exists."""
++    current = data_root().joinpath(*parts)
++    if current.exists():
++        return current
++    legacy = legacy_root()
++    if legacy is not None:
++        old = legacy.joinpath(*parts)
++        if old.exists():
++            return old
++    return current
+diff --git a/src/requirement_router/agent_adapters.py b/src/requirement_router/agent_adapters.py
+index aa103f7..848ab75 100644
+--- a/src/requirement_router/agent_adapters.py
++++ b/src/requirement_router/agent_adapters.py
+@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass
+ from pathlib import Path
+ from typing import Any
+ 
++from ._paths import resolve_data_path
++
+ SERVER_NAME = "uto"
+ SUPPORTED_AGENTS = ("antigravity", "claude-code", "codex")
+ UVX_GIT_SPEC = "git+https://github.com/phuongsky/ai-agent-router"
+@@ -40,7 +42,7 @@ def home() -> Path:
+ 
+ 
+ def local_appdata() -> Path:
+-    """Return Windows LOCALAPPDATA path (or POSIX local fallback)."""
++    """Return the Windows-style LOCALAPPDATA path (used only to detect Windows app installs)."""
+     return Path(os.environ.get("LOCALAPPDATA", str(home() / "AppData/Local")))
+ 
+ 
+@@ -52,14 +54,18 @@ def default_generated_dir() -> Path:
+     data_dir = os.environ.get("UTO_DATA_DIR", "").strip()
+     if data_dir:
+         return Path(data_dir).expanduser().resolve().parent / "generated-configs"
+-    return local_appdata() / "UTO" / "generated-configs"
++    return resolve_data_path("UTO", "generated-configs")
+ 
+ 
+ def history_log_path() -> Path:
+-    """Return path to the local UTO adapter audit journal (adapter-history.jsonl)."""
++    """Return path to the local UTO adapter audit journal (adapter-history.jsonl).
++
++    An existing journal at the pre-B7 POSIX location is kept in use so `rollback` still sees it.
++    """
+     data_dir = os.environ.get("UTO_DATA_DIR", "").strip()
+-    base = Path(data_dir).expanduser().resolve() if data_dir else (local_appdata() / "UTO" / "data")
+-    return base / "adapter-history.jsonl"
++    if data_dir:
++        return Path(data_dir).expanduser().resolve() / "adapter-history.jsonl"
++    return resolve_data_path("UTO", "data", "adapter-history.jsonl")
+ 
+ 
+ def _file_sha256(path: Path) -> str | None:
+diff --git a/src/requirement_router/core.py b/src/requirement_router/core.py
+index 270441f..f5ce45f 100644
+--- a/src/requirement_router/core.py
++++ b/src/requirement_router/core.py
+@@ -11,12 +11,11 @@ from pathlib import Path
+ from typing import Any
+ 
+ from ._fsutil import atomic_write_text, file_lock
++from ._paths import resolve_data_path
+ from .secret_filter import is_secret_name
+ 
+-APP_HOME = Path(os.environ.get(
+-    "ARR_HOME",
+-    str(Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "AIRequirementRouter")
+-)).expanduser().resolve()
++APP_HOME = (Path(os.environ["ARR_HOME"]) if os.environ.get("ARR_HOME")
++            else resolve_data_path("AIRequirementRouter")).expanduser().resolve()
+ REGISTRY_PATH = APP_HOME / "projects.json"
+ CONFIG_NAME = ".requirement-router"
+ MODULES_NAME = "modules.json"
+diff --git a/src/requirement_router/server.py b/src/requirement_router/server.py
+index b76b4dd..3d633e8 100644
+--- a/src/requirement_router/server.py
++++ b/src/requirement_router/server.py
+@@ -131,7 +131,7 @@ def uto_get_memory(
+     query: str = "",
+     limit: int = 10,
+ ) -> dict:
+-    """Retrieve local project/session memory from %LOCALAPPDATA%\\UTO\\data\\memory.
++    """Retrieve local project/session memory from the UTO data directory (``<data dir>/memory``).
+ 
+     Read-only: does not create or modify memories.
+     """
+diff --git a/src/requirement_router/token_optimizer.py b/src/requirement_router/token_optimizer.py
+index d0887b2..eb763bc 100644
+--- a/src/requirement_router/token_optimizer.py
++++ b/src/requirement_router/token_optimizer.py
+@@ -15,6 +15,7 @@ import time
+ from pathlib import Path
+ from typing import Any
+ 
++from ._paths import data_root
+ from .secret_filter import SECRET_GLOBS as _SECRET_GLOBS
+ from .secret_filter import SECRET_NAMES as _SECRET_NAMES
+ from .secret_filter import is_secret_name, redact_text
+@@ -83,8 +84,7 @@ def data_home() -> Path:
+     if override:
+         p = Path(override).expanduser().resolve()
+     else:
+-        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
+-        p = Path(base).expanduser().resolve() / "UTO" / "data"
++        p = (data_root() / "UTO" / "data").expanduser().resolve()
+     p.mkdir(parents=True, exist_ok=True)
+     return p
+ 
+diff --git a/tests/test_paths.py b/tests/test_paths.py
+new file mode 100644
+index 0000000..4263cee
+--- /dev/null
++++ b/tests/test_paths.py
+@@ -0,0 +1,122 @@
++from __future__ import annotations
++
++import os
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++from unittest import mock
++
++SRC_DIR = Path(__file__).resolve().parents[1] / "src"
++if str(SRC_DIR) not in sys.path:
++    sys.path.insert(0, str(SRC_DIR))
++
++from requirement_router import _paths, agent_adapters, token_optimizer
++
++
++class PosixPathsTest(unittest.TestCase):
++    def setUp(self) -> None:
++        self._tmp = tempfile.TemporaryDirectory()
++        self.home = Path(self._tmp.name).resolve()
++        env = {k: v for k, v in os.environ.items()
++               if k not in {"LOCALAPPDATA", "XDG_DATA_HOME", "UTO_DATA_DIR", "UTO_GENERATED_DIR",
++                            "ARR_HOME"}}
++        self._env = mock.patch.dict(os.environ, env, clear=True)
++        self._env.start()
++        self._plat = mock.patch.object(sys, "platform", "linux")
++        self._plat.start()
++        self._home = mock.patch.object(Path, "home", return_value=self.home)
++        self._home.start()
++
++    def tearDown(self) -> None:
++        self._home.stop()
++        self._plat.stop()
++        self._env.stop()
++        self._tmp.cleanup()
++
++    def test_data_root_defaults_to_xdg_style(self) -> None:
++        self.assertEqual(_paths.data_root(), self.home / ".local" / "share")
++
++    def test_xdg_data_home_is_honoured_only_when_absolute(self) -> None:
++        os.environ["XDG_DATA_HOME"] = str(self.home / "xdg")
++        self.assertEqual(_paths.data_root(), self.home / "xdg")
++        os.environ["XDG_DATA_HOME"] = "relative/dir"
++        self.assertEqual(_paths.data_root(), self.home / ".local" / "share")
++
++    def test_localappdata_wins_when_set(self) -> None:
++        os.environ["LOCALAPPDATA"] = str(self.home / "LA")
++        self.assertEqual(_paths.data_root(), self.home / "LA")
++
++    def test_new_location_is_used_by_default(self) -> None:
++        self.assertEqual(agent_adapters.default_generated_dir(),
++                         self.home / ".local/share/UTO/generated-configs")
++        self.assertEqual(agent_adapters.history_log_path(),
++                         self.home / ".local/share/UTO/data/adapter-history.jsonl")
++        self.assertEqual(token_optimizer.data_home(), self.home / ".local/share/UTO/data")
++
++    def test_legacy_data_keeps_being_used(self) -> None:
++        legacy_cfg = self.home / "AppData/Local/UTO/generated-configs"
++        legacy_cfg.mkdir(parents=True)
++        legacy_log = self.home / "AppData/Local/UTO/data/adapter-history.jsonl"
++        legacy_log.parent.mkdir(parents=True)
++        legacy_log.write_text("{}\n", encoding="utf-8")
++        # data_home() creates the new data dir (as in normal use); the journal must still resolve to legacy
++        token_optimizer.data_home()
++        self.assertEqual(agent_adapters.default_generated_dir(), legacy_cfg)
++        self.assertEqual(agent_adapters.history_log_path(), legacy_log)
++
++    def test_new_location_preferred_once_it_exists(self) -> None:
++        (self.home / "AppData/Local/UTO/generated-configs").mkdir(parents=True)
++        new_cfg = self.home / ".local/share/UTO/generated-configs"
++        new_cfg.mkdir(parents=True)
++        self.assertEqual(agent_adapters.default_generated_dir(), new_cfg)
++
++    def test_overrides_still_win(self) -> None:
++        os.environ["UTO_DATA_DIR"] = str(self.home / "d" / "data")
++        self.assertEqual(agent_adapters.default_generated_dir(), self.home / "d" / "generated-configs")
++        self.assertEqual(agent_adapters.history_log_path(),
++                         self.home / "d" / "data" / "adapter-history.jsonl")
++        os.environ["UTO_GENERATED_DIR"] = str(self.home / "g")
++        self.assertEqual(agent_adapters.default_generated_dir(), self.home / "g")
++
++
++class RegistryLocationTest(unittest.TestCase):
++    """APP_HOME is computed at import time, so check it in a fresh interpreter."""
++
++    def _app_home(self, home: Path) -> str:
++        import subprocess
++        env = {k: v for k, v in os.environ.items()
++               if k not in {"LOCALAPPDATA", "XDG_DATA_HOME", "ARR_HOME"}}
++        env.update(HOME=str(home), USERPROFILE=str(home))
++        code = (f"import sys; sys.path.insert(0, {str(SRC_DIR)!r}); "
++                "from requirement_router import core; print(core.APP_HOME)")
++        out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True,
++                             text=True, check=True)
++        return out.stdout.strip()
++
++    @unittest.skipIf(sys.platform == "win32", "POSIX default locations")
++    def test_new_install_uses_xdg_style_dir(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            home = Path(tmp).resolve()
++            self.assertEqual(self._app_home(home), str(home / ".local/share/AIRequirementRouter"))
++
++    @unittest.skipIf(sys.platform == "win32", "POSIX default locations")
++    def test_existing_legacy_registry_is_kept(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            home = Path(tmp).resolve()
++            legacy = home / "AppData/Local/AIRequirementRouter"
++            legacy.mkdir(parents=True)
++            self.assertEqual(self._app_home(home), str(legacy))
++
++
++class LegacyRootTest(unittest.TestCase):
++    def test_no_legacy_root_when_it_is_the_data_root(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            home = Path(tmp)
++            with mock.patch.object(Path, "home", return_value=home), \
++                    mock.patch.dict(os.environ, {"LOCALAPPDATA": str(home / "AppData" / "Local")}):
++                self.assertIsNone(_paths.legacy_root())
++
++
++if __name__ == "__main__":
++    unittest.main()

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import contextlib
 import os
-import sys
 import tempfile
 import time
 from collections.abc import Iterator
@@ -16,27 +15,6 @@ except ImportError:  # pragma: no cover - Windows
     import msvcrt
 
 LOCK_TIMEOUT_SECONDS = 30.0
-
-
-def local_state_base() -> Path:
-    """Return OS-appropriate per-user local data base directory."""
-    if sys.platform == "win32":
-        raw = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    else:
-        raw = (
-            os.environ.get("XDG_DATA_HOME")
-            or os.environ.get("LOCALAPPDATA")
-            or str(Path.home() / ".local" / "share")
-        )
-    return Path(raw).expanduser().resolve()
-
-
-def app_home_default() -> Path:
-    """Return AIRequirementRouter default state directory (respects ARR_HOME override)."""
-    override = os.environ.get("ARR_HOME", "").strip()
-    if override:
-        return Path(override).expanduser().resolve()
-    return local_state_base() / "AIRequirementRouter"
 
 
 def atomic_write_text(path: Path, text: str, *, newline: str | None = "\n") -> None:

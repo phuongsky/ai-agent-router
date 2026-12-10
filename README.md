@@ -42,7 +42,7 @@ arr save --module students --title "Add birth-date column" --type ui \
 | Token (UTO) | `token estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor` | Estimate tokens, trim noisy logs, redacted workspace search, local stats |
 | Adapter | `adapter detect`, `generate`, `apply`, `rollback`, `status` | Configure IDE MCP servers safely (`--dry-run` preview, `--confirm` to write) |
 
-Full flags and JSON schemas: [skills/requirement-router/references/cli-reference.md](skills/requirement-router/references/cli-reference.md) or `arr <command> --help`.
+Full flags and JSON schemas: [docs/cli-reference.md](docs/cli-reference.md) or `arr <command> --help`.
 
 ## How It Works
 
@@ -60,6 +60,8 @@ Chat ─► AI Agent (semantic intent) ─► Skill / AGENTS.md ─► arr (JSON
 - **Reuse analyses first:** before reading source code to explain a flow or screen, agents call `arr analysis find`; fresh hits return the `## TL;DR` without re-reading files or spawning stray `report.md` files.
 - **Zero-copy references:** code sources track Git blob IDs (`git diff` delta on changes), repo documents (`.docx`, `.pdf`, ...) track SHA-256 hashes in place, and web links track TTL (offline by default).
 - **Short investigation trigger:** prompt `arr-investigation/ <question>` (or `/arr-investigation <question>`) to run read-only root-cause checks and auto-save into `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`.
+
+Workflow, discovery, and format details: [docs/concepts.md](docs/concepts.md).
 
 ## Example: Avoid Re-Analyzing Code
 
@@ -80,13 +82,14 @@ arr analysis save  --module general --subject menu-x-display-flow --source src/.
 
 | Topic | File |
 | --- | --- |
-| Step-by-Step Usage Guide | [docs/usage.md](docs/usage.md) |
-| CLI Command & Error Reference | [skills/requirement-router/references/cli-reference.md](skills/requirement-router/references/cli-reference.md) |
-| Governance Packs & Investigation | [skills/requirement-router/references/governance-packs.md](skills/requirement-router/references/governance-packs.md) |
-| Analysis Cache Guide | [skills/requirement-router/references/analysis-cache.md](skills/requirement-router/references/analysis-cache.md) |
-| Context Sync & Git Sharing | [skills/requirement-router/references/context-sync.md](skills/requirement-router/references/context-sync.md) |
-| Universal Token Optimizer (UTO) | [skills/requirement-router/references/token-optimizer.md](skills/requirement-router/references/token-optimizer.md) |
-| IDE & MCP Client Adapters | [adapters/README.md](adapters/README.md) |
+| Concepts, agent workflow & format | [docs/concepts.md](docs/concepts.md) |
+| CLI reference | [docs/cli-reference.md](docs/cli-reference.md) |
+| Governance packs & investigations | [docs/governance.md](docs/governance.md) |
+| Analysis cache | [docs/analysis-cache.md](docs/analysis-cache.md) |
+| Token optimizer (UTO) & storage paths | [docs/token-optimizer.md](docs/token-optimizer.md) |
+| Step-by-step usage guide | [docs/usage.md](docs/usage.md) |
+| IDE & MCP client adapters | [adapters/README.md](adapters/README.md) |
+| Agent skill & full schemas | [skills/requirement-router/SKILL.md](skills/requirement-router/SKILL.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Contributing

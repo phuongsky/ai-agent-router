@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from ._fsutil import local_state_base
+from ._paths import resolve_data_path
 
 SERVER_NAME = "uto"
 SUPPORTED_AGENTS = ("antigravity", "claude-code", "codex")
@@ -42,8 +42,8 @@ def home() -> Path:
 
 
 def local_appdata() -> Path:
-    """Return OS-appropriate local data path (Windows LOCALAPPDATA or XDG on POSIX)."""
-    return local_state_base()
+    """Return the Windows-style LOCALAPPDATA path (used only to detect Windows app installs)."""
+    return Path(os.environ.get("LOCALAPPDATA", str(home() / "AppData/Local")))
 
 
 def default_generated_dir() -> Path:
@@ -54,14 +54,18 @@ def default_generated_dir() -> Path:
     data_dir = os.environ.get("UTO_DATA_DIR", "").strip()
     if data_dir:
         return Path(data_dir).expanduser().resolve().parent / "generated-configs"
-    return local_appdata() / "UTO" / "generated-configs"
+    return resolve_data_path("UTO", "generated-configs")
 
 
 def history_log_path() -> Path:
-    """Return path to the local UTO adapter audit journal (adapter-history.jsonl)."""
+    """Return path to the local UTO adapter audit journal (adapter-history.jsonl).
+
+    An existing journal at the legacy POSIX location stays in use so rollback still sees it.
+    """
     data_dir = os.environ.get("UTO_DATA_DIR", "").strip()
-    base = Path(data_dir).expanduser().resolve() if data_dir else (local_appdata() / "UTO" / "data")
-    return base / "adapter-history.jsonl"
+    if data_dir:
+        return Path(data_dir).expanduser().resolve() / "adapter-history.jsonl"
+    return resolve_data_path("UTO", "data", "adapter-history.jsonl")
 
 
 def _file_sha256(path: Path) -> str | None:

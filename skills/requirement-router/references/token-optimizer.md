@@ -38,8 +38,8 @@ All commands emit the standard `arr` JSON envelope:
 
 ## 3. Environment Variables & Local Storage
 
-- **`UTO_WORKSPACES`**: Optional `os.pathsep`-separated (`;` on Windows, `:` on POSIX) workspace root allow-list enforced by `search`, `inventory`, `audit`, and file-based `estimate`/`optimize`.
-- **`UTO_DATA_DIR`**: Optional override for UTO local storage directory. Defaults to `%LOCALAPPDATA%\UTO\data` on Windows (`~/.local/share/UTO/data` on macOS/Linux when `LOCALAPPDATA` is unset).
+- **`UTO_WORKSPACES`**: Optional `os.pathsep`-separated (`;` on Windows, `:` on POSIX) workspace root allow-list enforced by `search`, `inventory`, `audit`, and file-based `estimate`/`optimize`. When unset, only the current directory tree and registered projects are allowed. `search` also masks likely secrets in snippets (`redacted` count in each result).
+- **`UTO_DATA_DIR`**: Optional override for UTO local storage directory. Defaults to `%LOCALAPPDATA%\UTO\data` on Windows (`$XDG_DATA_HOME/UTO/data`, default `~/.local/share/UTO/data`, on macOS/Linux).
 - **Memory JSONL (`<data_home>/memory/<project>.jsonl`)**: User-curated, read-only lookup (`title`, `content`, `tags`, `updated_at`, `source`). Never store credentials, API keys, passwords, or connection strings.
 - **Stats SQLite (`<data_home>/uto_stats.sqlite3`)**: Local `events` table tracking call counts and heuristic `chars/4` savings.
 
@@ -73,7 +73,7 @@ Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates
 | Action | Behavior | Safety Rules |
 | --- | --- | --- |
 | `detect` | Inspects PATH executables (`agy`, `antigravity`, `claude`, `codex`) and Windows/POSIX config directories | Read-only heuristic detection |
-| `generate` | Writes `antigravity.mcp_config.json`, `claude.project.mcp.json`, `codex.config.toml` under `%LOCALAPPDATA%\UTO\generated-configs\` (`UTO_GENERATED_DIR` override) | Never modifies IDE files; preserves existing generated artifacts; validates TOML via stdlib `tomllib` |
+| `generate` | Writes `antigravity.mcp_config.json`, `claude.project.mcp.json`, `codex.config.toml` under `%LOCALAPPDATA%\UTO\generated-configs\` on Windows or `$XDG_DATA_HOME/UTO/generated-configs/` on macOS/Linux (`UTO_GENERATED_DIR` override) | Never modifies IDE files; preserves existing generated artifacts; validates TOML via stdlib `tomllib` |
 | `apply` | Merges Antigravity `~/.gemini/config/mcp_config.json`, writes Claude `<workspace>/.mcp.json`, or runs `claude mcp get`→`add` / `codex mcp get`→`add` | Supports `--dry-run` (`-DryRun`) simulation; requires `--confirm` (`-Confirm`) to write; pre-checks `mcp get` and fails closed on `unknown`; creates `.uto-backup`; logs to `adapter-history.jsonl`; never hand-edits `~/.claude.json` |
 | `rollback` | Reverts only UTO-managed MCP registrations recorded in `adapter-history.jsonl` | Supports `--dry-run`; requires `--confirm`; skips unmanaged configs; restores backup if unchanged, or removes only the UTO key if newer user servers were added later |
 | `status` | Reports detected agents, resolved MCP server command, generated config dir, `adapter-history.jsonl` path, and `UTO_WORKSPACES` | Read-only |

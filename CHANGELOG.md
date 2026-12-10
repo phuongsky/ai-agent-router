@@ -1,11 +1,9 @@
 # Changelog
 
 ## Unreleased
-- Modularized monolithic `core.py` into single-responsibility modules (`registry.py`, `scan.py`, `requirements.py`, `context_sync.py`, `brg.py`, `brg_templates.py`, `_fsutil.py`, `secret_filter.py`) while keeping `core.py` as a full compatibility facade.
-- Unified cross-platform per-user data directory lookup in `_fsutil.local_state_base()` (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME`/`~/.local/share` on POSIX) across `agent_adapters.py`, `token_optimizer.py`, and `registry.py`.
-- Added codebase-wide discovery & hidden-folder defaults (`.agent/AGENTS.md`, `.claude/CLAUDE.md`, `.gemini/GEMINI.md`, etc.) with relative `@...` imports for `arr sync context` and dynamic `_index.md` links.
-- Added standalone `arr-investigation` skill for short diagnostic prompts (`arr-investigation/ <question>`) auto-saving to `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`.
-- Trimmed `skills/requirement-router/SKILL.md` for progressive disclosure, consolidated adapter guides into `adapters/README.md`, added `SECURITY.md`, expanded `CONTRIBUTING.md`, rewrote `README.md` concisely in English, translated/updated `docs/usage.md` in English, moved `install-windows.ps1` to `scripts/`, and removed redundant `requirements.txt` and `run-tests.ps1`.
+- On macOS/Linux the registry, generated adapter configs, and adapter journal now default to `$XDG_DATA_HOME` (`~/.local/share`) next to UTO data instead of `~/AppData/Local`, while automatically falling back to existing legacy data if present (`_paths.py`).
+- Modularized monolithic `core.py` into single-responsibility modules (`registry.py`, `scan.py`, `requirements.py`, `context_sync.py`, `brg.py`, `brg_templates.py`, `_fsutil.py`, `_paths.py`, `secret_filter.py`) while keeping `core.py` as a full compatibility facade.
+- Added concise cross-platform human documentation in `docs/` (`concepts.md`, `cli-reference.md`, `governance.md`, `analysis-cache.md`, `token-optimizer.md`, `usage.md`), slimmed `skills/requirement-router/SKILL.md`, consolidated `adapters/README.md`, added `SECURITY.md`, expanded `CONTRIBUTING.md`, moved `install-windows.ps1` to `scripts/`, and removed redundant `requirements.txt` and `run-tests.ps1`.
 - Expanded `.github/workflows/ci.yml` to run matrix `[ubuntu-latest, windows-latest, macos-latest]` × Python `3.11–3.13` with `pytest`, `ruff`, `mypy src`, and wheel build verification.
 - Fixed lost updates when several agents run `arr save`/`arr register`/governance sync at once: shared `_fsutil` (unique temp file + fsync + `os.replace`) and cross-process file locks.
 - Secret handling is now one module (`secret_filter`): broader secret file names, and `arr token search` redacts likely secrets in snippets. Without `UTO_WORKSPACES`, workspaces are limited to the current directory and registered projects.

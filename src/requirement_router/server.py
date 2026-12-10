@@ -131,7 +131,7 @@ def uto_get_memory(
     query: str = "",
     limit: int = 10,
 ) -> dict:
-    """Retrieve local project/session memory from %LOCALAPPDATA%\\UTO\\data\\memory.
+    """Retrieve local project/session memory from the UTO data directory (``<data dir>/memory``).
 
     Read-only: does not create or modify memories.
     """

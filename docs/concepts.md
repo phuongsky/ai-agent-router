@@ -1,0 +1,115 @@
+# Concepts and workflow
+
+## Example Agent Workflow
+
+User:
+> Student roster: please add a birth date column and allow filtering by branch.
+
+Agent:
+1. Resolve current workspace and read modules:
+   `arr list-modules --json` (or `arr register . --json` if unregistered).
+2. Search for duplicates:
+   `arr search --query "birth date" --json`.
+3. Semantically choose `students` as primary module.
+4. Validate classification:
+   `arr classify --request "Student roster: please add a birth date column and allow filtering by branch." --module students --type ui --json`.
+5. If `data.status == "classified"`, run `arr save` with a concise `--title`, faithful
+   `--description`, testable `--criteria`, and optional `--related` modules.
+6. Report `REQ-STU-0001` and the target Markdown file path (`data.file`).
+
+A request "add teacher-in-charge column to student list" remains primarily `students`;
+`teachers` can be included via `--related teachers`.
+
+## Codebase Scanning & Automatic Module Discovery
+
+When working in an existing codebase, the `requirement-router` skill can discover business modules automatically instead of requiring you to write `.requirement-router/modules.json` by hand:
+
+1. **Scan workspace**: `arr scan --json` inspects manifests (`package.json`, `pyproject.toml`, etc.), candidate directories (`src/features/*`, `app/*`, `controllers`, `models`, `routes`), and documentation, while strictly ignoring secret files (`.env*`, keys, tokens) and build outputs.
+2. **Propose modules**: The agent groups discovered features into 5–15 business areas (Orders, Reports, Calendar, etc.) with relevant multilingual aliases.
+3. **Register modules atomically**: `arr add-modules --modules-file <file> --json` validates schema and alias uniqueness, skipping existing IDs and preventing collisions without modifying registered modules. All requirements are configured to reside safely inside `.requirement-router/requirements/<id>/`.
+
+See [module-discovery.md](../skills/requirement-router/references/module-discovery.md) for full discovery heuristics.
+
+## Classification and Confidence
+
+The AI agent provides semantic module selection. The router verifies:
+- the module exists in the project's module registry
+- destination path is relative and stays inside the project root
+- deterministic aliases/rules do not strongly contradict the selection
+- confidence/ambiguity gates (`MIN_RULE_CONFIDENCE = 0.45`)
+
+The router never trusts an arbitrary filesystem path from the agent.
+
+## Requirement Format
+
+Each saved item includes:
+- unique module-scoped ID (e.g., `REQ-STU-0001`; the 3-letter prefix is lengthened only if two modules would collide)
+- timestamp
+- project, module, type, status
+- related modules
+- description
+- acceptance criteria
+- original user request
+- duplicate fingerprint marker
+
+Files are append-only. For changes to an existing requirement, add a follow-up requirement
+that references the previous ID.
+
+## Git Workflow
+
+```bash
+arr sync status                                        # check modified, untracked, or ignored files
+arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md
+git add .requirement-router .agent .claude .gemini     # (or root AGENTS.md if already present; temp/lock files are git-ignored)
+git commit -m "docs(requirements): capture new requirements"
+```
+
+The router never commits or pushes automatically. The commands work the same in Bash, zsh, and PowerShell.
+
+## How the agent uses the skill
+
+Using the `requirement-router` skill is simple and fully automated. You do not need to memorize complex CLI commands, as your AI Agent runs the underlying shell operations automatically.
+
+### 1. Primary Workflow: Natural Chat with Your Agent in Your IDE (Recommended)
+
+In any Agent-enabled IDE (Antigravity, Cursor, Claude Code, Codex, etc.), simply open your project and ask the agent to record a feature, bug report, or business change:
+
+**Example prompts you can send to your Agent:**
+
+> "Record requirement: Add a birth date column to the student list, allowing filtering and sorting by birth date."
+
+or:
+
+> "Create a new requirement: When generating a tuition invoice, the system must automatically send a notification to parents via email or SMS."
+
+or:
+
+> "Check if this project already has any requirements related to 'student birth date'."
+
+### 2. What the Agent Does Behind the Scenes
+
+As soon as you give the prompt, the Agent reads instructions from `SKILL.md` and executes the standard workflow:
+
+```mermaid
+flowchart TD
+    A["1. You prompt the requirement"] --> B["2. Agent verifies / auto-registers: arr register"]
+    B --> C["3. Agent reads module list: arr list-modules"]
+    C --> D["4. Agent checks for duplicates: arr search --query '...'"]
+    D --> E["5. Agent selects module & validates: arr classify"]
+    E --> F["6. Agent saves requirement: arr save"]
+    F --> G["7. Agent reports Requirement ID & destination Markdown file"]
+
+    class A,B,C,D,E,F,G default
+```
+
+- **Auto-Initializes Project (First Time):** The agent automatically runs `arr register .` to configure `.requirement-router/modules.json` in your workspace (if missing).
+- **Deduplication Check:** The agent checks previous requirements first. If a matching requirement exists, it notifies you instead of overwriting.
+- **Business Area Classification:** The agent determines the appropriate module (`students`, `teachers`, `reports`, etc.) and validates rules via `arr classify`.
+- **Markdown Persistence:** The requirement is appended to the corresponding Markdown file in the protected directory (e.g., `.requirement-router/requirements/students/student-requirement.md`).
+- **Outcome Report:** The agent reports back Requirement ID (`REQ-STU-0001`), module, destination file path, and Acceptance Criteria checklist.
+
+### 3. Core safety principles
+
+- **No Application Code Modification:** Recording a requirement only modifies specification Markdown files; it never touches application source code unless you separately ask: "Please implement requirement REQ-STU-0001".
+- **No Automatic Git Commit/Push:** You maintain full authority over Git commits and remote pushes.
+- **Flexible Module Customization:** You can edit `.requirement-router/modules.json` at any time to add, rename, or adjust business modules and aliases suited to your domain.
