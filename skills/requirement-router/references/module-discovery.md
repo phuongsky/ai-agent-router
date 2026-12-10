@@ -81,3 +81,52 @@ Only `id`, `name`, `file`, `aliases`. Do not add other keys.
 - Creating one module per folder instead of per business area.
 - Treating technical layers as modules.
 - Overwriting or "cleaning up" existing modules during a refresh.
+
+---
+
+## Agent procedure (scan → modules.json)
+
+`$ARR` = `uvx --from git+https://github.com/phuongsky/ai-agent-router arr`.
+
+#### When to run
+
+Run discovery when **any** of these is true:
+
+- The project was just registered in Step 1 below (`arr register . --json` created a new `.requirement-router/modules.json`).
+- `arr list-modules --json` returns no modules, or only the fallback `general` module.
+- The user explicitly asks to scan, discover, sync, refresh, or regenerate modules.
+- A request cannot be classified because no registered module fits (`needs_clarification` with no suitable `available_modules`). Offer discovery; do not run it silently.
+
+Do **not** run discovery on every requirement capture.
+
+#### Procedure
+
+1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore`, never reads secret files, and automatically synthesizes draft modules into `.requirement-router/new_modules.json`:
+
+   ```bash
+   $ARR scan --json
+   ```
+
+   If the command is unknown (older version) or fails, scan with your own file tools instead: project manifests (`package.json`, `pyproject.toml`, `composer.json`, `pom.xml`, `go.mod`, ...), top-level and `src/`/`app/` directories, routes/controllers/models/pages/features folders, and existing docs. Skip `.git`, `node_modules`, `vendor`, build outputs, caches, test fixtures, and any secret files (`.env*`, keys, credentials).
+
+2. **Group into business modules.** Follow [references/module-discovery.md](module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns. Review the modules generated in `.requirement-router/new_modules.json`.
+
+3. **Match the project's existing convention.** Read the current `list-modules` output. Reuse the same `file` path pattern as existing entries. If none exist, use `.requirement-router/requirements/<id>/<id>-requirement.md`.
+
+4. **Propose, then confirm.** Show the user a compact table: `id`, `name`, `file`, `aliases`, and the evidence paths that justify each module (evidence is for the user only; never write it to `modules.json`). Ask for confirmation or edits in one message. Skip confirmation only if the user explicitly asked for fully automatic registration.
+
+5. **Write through the CLI, never by editing the file.** If edits were confirmed, write them to `.requirement-router/new_modules.json` (or use a temporary JSON file), then run:
+
+   ```bash
+   $ARR add-modules --json
+   ```
+
+   (You can also pass `--modules-file "TEMP_JSON_PATH"` or `--modules-file new_modules.json`). Add `--dry-run` first when the user wants to preview.
+
+   `add-modules` is append-only: it skips modules whose `id` already exists, rejects alias collisions and unsafe paths, and never changes or removes existing modules.
+
+6. **Verify and report.** Run `arr list-modules --json` and report which modules were added, skipped, or rejected (with the reason). Remind the user that existing modules were left untouched and that they can edit `.requirement-router/modules.json` manually at any time.
+
+#### Refresh mode
+
+When re-scanning a project that already has modules, propose **only new** modules (no overlap by `id` or alias with registered ones). Never propose renaming, merging, or deleting registered modules; if you think one is wrong, tell the user and let them change it.

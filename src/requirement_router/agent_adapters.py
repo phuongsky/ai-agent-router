@@ -17,6 +17,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from ._fsutil import local_state_base
+
 SERVER_NAME = "uto"
 SUPPORTED_AGENTS = ("antigravity", "claude-code", "codex")
 UVX_GIT_SPEC = "git+https://github.com/phuongsky/ai-agent-router"
@@ -40,8 +42,8 @@ def home() -> Path:
 
 
 def local_appdata() -> Path:
-    """Return Windows LOCALAPPDATA path (or POSIX local fallback)."""
-    return Path(os.environ.get("LOCALAPPDATA", str(home() / "AppData/Local")))
+    """Return OS-appropriate local data path (Windows LOCALAPPDATA or XDG on POSIX)."""
+    return local_state_base()
 
 
 def default_generated_dir() -> Path:

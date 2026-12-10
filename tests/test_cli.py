@@ -40,7 +40,7 @@ class CliTestCase(unittest.TestCase):
                 {
                     "UTO_DATA_DIR": str(self.uto_data_dir),
                     "UTO_GENERATED_DIR": str(self.uto_gen_dir),
-                    "UTO_WORKSPACES": "",
+                    "UTO_WORKSPACES": str(self.tmp_path),
                 },
                 clear=False,
             ),

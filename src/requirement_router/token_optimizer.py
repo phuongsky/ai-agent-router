@@ -15,6 +15,11 @@ import time
 from pathlib import Path
 from typing import Any
 
+from ._fsutil import local_state_base
+from .secret_filter import SECRET_GLOBS as _SECRET_GLOBS
+from .secret_filter import SECRET_NAMES as _SECRET_NAMES
+from .secret_filter import is_secret_name, redact_text
+
 TEXT_EXTS: set[str] = {
     ".cs", ".cshtml", ".razor", ".csproj", ".sln", ".json", ".xml", ".config",
     ".md", ".txt", ".py", ".ps1", ".sql", ".js", ".ts", ".tsx", ".jsx",
@@ -29,14 +34,8 @@ SKIP_DIRS: set[str] = {
     ".mypy_cache",
 }
 
-SECRET_NAMES: set[str] = {
-    ".env", ".env.local", ".env.development", ".env.production", ".env.staging",
-    "secrets.json", "credentials.json", "id_rsa", "id_ed25519",
-}
-
-SECRET_GLOBS: tuple[str, ...] = (
-    ".env.*", "*.pem", "*.key", "*.pfx", "*.p12", "*secret*.json", "*credential*.json",
-)
+SECRET_NAMES = _SECRET_NAMES
+SECRET_GLOBS = _SECRET_GLOBS
 
 DEFAULT_TOKEN_BUDGET: dict[str, int] = {
     "max_file_tokens_warning": 4000,
@@ -85,8 +84,7 @@ def data_home() -> Path:
     if override:
         p = Path(override).expanduser().resolve()
     else:
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
-        p = Path(base).expanduser().resolve() / "UTO" / "data"
+        p = local_state_base() / "UTO" / "data"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -170,15 +168,29 @@ def safe_workspace(root: str) -> Path:
         ]
         if not any(p == r or r in p.parents for r in roots):
             raise PermissionError(f"Workspace is outside UTO_WORKSPACES allow-list: {p}")
+        return p
+    # Secure default: only the current working directory tree or a registered project.
+    roots = [Path.cwd().resolve(), *_registered_project_roots()]
+    if not any(p == r or r in p.parents for r in roots):
+        raise PermissionError(
+            f"Workspace is outside the current directory and registered projects: {p}. "
+            "Set UTO_WORKSPACES to allow additional roots."
+        )
     return p
+
+
+def _registered_project_roots() -> list[Path]:
+    try:
+        from . import core
+        return [Path(proj["root"]).resolve() for proj in core.load_registry()["projects"]
+                if proj.get("root")]
+    except Exception:  # registry unreadable: fall back to cwd only
+        return []
 
 
 def is_secret_file(p: Path) -> bool:
     """Return True if path looks like a secret, key, or credential file."""
-    name_low = p.name.lower()
-    if name_low in SECRET_NAMES:
-        return True
-    return any(fnmatch.fnmatch(name_low, pat) for pat in SECRET_GLOBS)
+    return is_secret_name(p.name)
 
 
 def is_skipped(p: Path) -> bool:
@@ -351,12 +363,14 @@ def search_context(
             if score:
                 start = max(0, i - 3)
                 end = min(len(lines), i + 4)
-                snippet = "\n".join(f"{j + 1}: {lines[j]}" for j in range(start, end))
+                snippet, redactions = redact_text(
+                    "\n".join(f"{j + 1}: {lines[j]}" for j in range(start, end)))
                 results.append({
                     "path": rel,
                     "line": i + 1,
                     "score": score,
                     "snippet": snippet[:clamped_chars],
+                    **({"redacted": redactions} if redactions else {}),
                 })
 
     results.sort(key=lambda x: (-x["score"], x["path"], x["line"]))

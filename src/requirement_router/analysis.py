@@ -379,17 +379,17 @@ def _build_entries(
         if url in dropped:
             continue
         if url in requested_urls or url not in prev_urls:
-            entry: dict[str, Any] = {"kind": "url", "url": url, "retrieved_at": _now(),
-                                     "ttl_days": ttl_days, "etag": None,
-                                     "last_modified": None, "algo": "sha256", "hash": None}
+            url_entry: dict[str, Any] = {
+                "kind": "url", "url": url, "retrieved_at": _now(), "ttl_days": ttl_days,
+                "etag": None, "last_modified": None, "algo": "sha256", "hash": None}
             if fetch_urls:
                 got = _fetch_url(url)
                 if got.get("status") == 200:
-                    entry.update(etag=got.get("etag"), last_modified=got.get("last_modified"),
-                                 hash=got.get("sha256"))
+                    url_entry.update(etag=got.get("etag"), last_modified=got.get("last_modified"),
+                                     hash=got.get("sha256"))
         else:
-            entry = prev_urls[url]  # not re-read in this save: keep the original baseline
-        entries.append(entry)
+            url_entry = prev_urls[url]  # not re-read in this save: keep the original baseline
+        entries.append(url_entry)
     if len(entries) > MAX_SOURCES:
         raise ValueError(f"At most {MAX_SOURCES} sources per subject.")
     return entries
@@ -708,7 +708,7 @@ def save_analysis(
         old_body = existing[1].strip() if existing else ""
         new_body = _validate_body(body) if body is not None else old_body
         old_meta = existing[0] if existing else {}
-        meta = {
+        meta: dict[str, Any] = {
             "subject": subject, "module": module,
             "title": " ".join((title or old_meta.get("title") or subject.replace("-", " ")).split()),
             "aliases": _clean_aliases(list(old_meta.get("aliases", [])) + list(aliases or [])),

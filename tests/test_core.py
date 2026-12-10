@@ -80,24 +80,32 @@ class CoreTestCase(unittest.TestCase):
     def test_ensure_gitignore_entry(self) -> None:
         test_dir = self.tmp_path / "git-project"
         test_dir.mkdir()
-        # Test creation of .gitignore
+        # Test creation of .gitignore (Git-first: ignores transient/lock files only)
         self.assertTrue(core.ensure_gitignore_entry(test_dir))
         gi_content = (test_dir / ".gitignore").read_text(encoding="utf-8")
-        self.assertIn(".requirement-router/", gi_content)
+        self.assertNotIn(".requirement-router/\n", gi_content)
+        self.assertIn("*.arr-tmp", gi_content)
+        self.assertIn("*.lock", gi_content)
 
         # Test idempotency (no duplicate entries)
         self.assertFalse(core.ensure_gitignore_entry(test_dir))
         gi_content_2 = (test_dir / ".gitignore").read_text(encoding="utf-8")
         self.assertEqual(gi_content, gi_content_2)
 
-        # Test appending to existing .gitignore
+        # Test appending to existing .gitignore while keeping shareable dirs tracked
         test_dir_2 = self.tmp_path / "existing-git-project"
         test_dir_2.mkdir()
         (test_dir_2 / ".gitignore").write_text("node_modules/\n.env\n", encoding="utf-8")
         self.assertTrue(core.ensure_gitignore_entry(test_dir_2))
         gi_content_3 = (test_dir_2 / ".gitignore").read_text(encoding="utf-8")
         self.assertTrue(gi_content_3.startswith("node_modules/\n.env\n"))
-        self.assertIn(".requirement-router/", gi_content_3)
+        self.assertIn("*.arr-tmp", gi_content_3)
+
+        # Existing whole-directory ignore is respected as explicit private-mode choice
+        test_dir_3 = self.tmp_path / "private-git-project"
+        test_dir_3.mkdir()
+        (test_dir_3 / ".gitignore").write_text(".requirement-router/\n", encoding="utf-8")
+        self.assertFalse(core.ensure_gitignore_entry(test_dir_3))
 
     def test_reject_path_traversal(self) -> None:
         config = self.project / ".requirement-router" / "modules.json"

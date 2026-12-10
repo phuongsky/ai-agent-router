@@ -25,7 +25,7 @@ class TokenOptimizerTestCase(unittest.TestCase):
         self.workspace.mkdir(parents=True, exist_ok=True)
         self._env_patch = mock.patch.dict(
             os.environ,
-            {"UTO_DATA_DIR": str(self.uto_data_dir), "UTO_WORKSPACES": ""},
+            {"UTO_DATA_DIR": str(self.uto_data_dir), "UTO_WORKSPACES": str(self.tmp_path)},
             clear=False,
         )
         self._env_patch.start()

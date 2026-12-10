@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .._fsutil import atomic_write_text, file_lock
 from ..core import GovernancePackNotFound, UnsafePath, safe_path
 
 PACKS_DIR = Path(__file__).parent / "packs"
@@ -43,10 +43,7 @@ def _render(text: str, ctx: dict[str, str]) -> str:
 
 
 def _atomic_write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".arr-tmp")
-    tmp.write_text(text.rstrip() + "\n", encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+    atomic_write_text(path, text.rstrip() + "\n")
 
 
 def _pack_base_rel(pack_dir: str) -> str:
@@ -188,7 +185,7 @@ def plan_pack(
     return plan
 
 
-def apply_plan(
+def _apply_plan_unlocked(
     root: Path,
     pack_dir: str,
     plan: list[Planned],
@@ -239,6 +236,24 @@ def apply_plan(
     if not dry_run:
         _atomic_write(lock_path, json.dumps(lock, indent=2, sort_keys=True))
     return res
+
+
+def apply_plan(
+    root: Path,
+    pack_dir: str,
+    plan: list[Planned],
+    *,
+    dry_run: bool = False,
+    overwrite_modified: bool = False,
+) -> dict[str, list[str]]:
+    """Apply planned files atomically using SHA-256 lockfile (serialized across processes)."""
+    if dry_run:
+        return _apply_plan_unlocked(root, pack_dir, plan, dry_run=True,
+                                    overwrite_modified=overwrite_modified)
+    lock_path = safe_path(root, f"{_pack_base_rel(pack_dir)}/{LOCK_NAME}")
+    with file_lock(lock_path):
+        return _apply_plan_unlocked(root, pack_dir, plan, dry_run=False,
+                                    overwrite_modified=overwrite_modified)
 
 
 def build_manifest(pack_root: Path, pack: dict[str, Any]) -> dict[str, Any]:
