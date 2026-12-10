@@ -25,6 +25,9 @@ arr register . --json
 # 4. Capture a requirement
 arr save --module students --title "Add birth-date column" --type ui \
   --criteria "Column visible" --json
+
+# 5. Upgrade an existing project later in one command (skills + CLI + governance + context)
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr upgrade
 ```
 
 > Prefix commands with `uvx --from git+https://github.com/phuongsky/ai-agent-router` if `arr` is not installed globally.  
@@ -41,6 +44,7 @@ arr save --module students --title "Add birth-date column" --type ui \
 | Analysis Cache | `analysis find`, `check`, `save`, `list`, `index` | Keep **one canonical doc per subject** checked via Git blobs, file hashes, and URL TTL |
 | Token (UTO) | `token estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor` | Estimate tokens, trim noisy logs, redacted workspace search, local stats |
 | Adapter | `adapter detect`, `generate`, `apply`, `rollback`, `status` | Configure IDE MCP servers safely (`--dry-run` preview, `--confirm` to write) |
+| Upgrade | `upgrade` | One-command update: refresh skills, upgrade CLI, sync Governance & `.agent/.claude/.gemini` context |
 
 Full flags and JSON schemas: [docs/cli-reference.md](docs/cli-reference.md) or `arr <command> --help`.
 

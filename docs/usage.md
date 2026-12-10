@@ -36,23 +36,17 @@ Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\requirement-router\*
 Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\arr-investigation\*" -Destination "$env:USERPROFILE\.agents\skills\arr-investigation\" -Recurse -Force
 ```
 
-### Option C: Update another existing project from GitHub
+### Option C: Update another existing project in ONE command
 *(After pushing updates to `phuongsky/ai-agent-router`)* open PowerShell in the target project root and run:
 
 ```powershell
-# 1. Refresh both Skills (pick global -g or project-local)
-npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -g -y
-# npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y
-
-# 2. Update the global CLI & MCP server binary
-uv tool install --force git+https://github.com/phuongsky/ai-agent-router
-
-# 3. Sync Governance Packs and IDE context files inside the other project
-arr governance sync
-arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md
+# Runs: npx skills add ... -y -> uv tool install --force ... -> arr governance sync -> arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr upgrade
 ```
-- **If the other project has not initialized Governance yet:** run Section 3 instead of `arr governance sync`.
-- **If using MCP in your IDE:** reload/restart the MCP server (or reopen the IDE window) after step 2 to pick up all 13 tools (`8 arr_*` + `5 uto_*`).
+- If `arr` is already on `PATH`: `arr upgrade` (preview first with `--dry-run`, add `-g` to install skills globally `~/.agents/skills/` instead of `.agents/skills/`).
+- If updating from your local clone before pushing: `arr upgrade --source "e:\Project\ai-requirement-router-ce"` (or pass `--skip-skills --skip-cli` to sync only Governance & context files).
+- **If the other project has not initialized Governance yet:** also run Section 3 (`arr governance init`, `arr governance pack add investigation`) or let `arr upgrade` auto-register an unregistered workspace.
+- **If using MCP in your IDE:** reload/restart the MCP server (or reopen the IDE window) afterwards to pick up all 13 tools (`8 arr_*` + `5 uto_*`).
 
 *(Without a global `arr` install, replace `arr` below with `uvx --from git+https://github.com/phuongsky/ai-agent-router arr`.)*
 

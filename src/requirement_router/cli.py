@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, NoReturn
 
-from . import __version__, agent_adapters, analysis, core, token_optimizer
+from . import __version__, agent_adapters, analysis, core, token_optimizer, upgrade
 from .governance import engine as gov_engine
 
 
@@ -315,9 +315,46 @@ def build_parser() -> argparse.ArgumentParser:
     ana_index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     _add_json_flag(ana_index_p)
 
-    index_p = sub.add_parser("index", help="Generate or update requirements Master Index (_index.md) and Routing Rules (_routing-rules.md)")
+    index_p = sub.add_parser(
+        "index",
+        help="Generate or update requirements Master Index (_index.md) and Routing Rules (_routing-rules.md)",
+    )
     index_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
     _add_json_flag(index_p)
+
+    upg_p = sub.add_parser(
+        "upgrade",
+        help="Update skills, arr CLI, Governance Packs, and IDE context files in one command",
+    )
+    upg_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    upg_p.add_argument(
+        "--targets",
+        default=",".join(upgrade.DEFAULT_TARGETS),
+        help="Comma-separated context files to sync (default: AGENTS.md,CLAUDE.md,GEMINI.md)",
+    )
+    upg_p.add_argument(
+        "-g", "--global-skills", action="store_true",
+        help="Install skills globally (~/.agents/skills/) instead of project-local (.agents/skills/)",
+    )
+    upg_p.add_argument(
+        "--inline", action="store_true",
+        help="Inline full index into secondary targets instead of relative @... import",
+    )
+    upg_p.add_argument(
+        "--source", default=upgrade.DEFAULT_GIT_SOURCE,
+        help="Package spec or local path passed to uv tool install --force",
+    )
+    upg_p.add_argument("--skip-skills", action="store_true", help="Skip npx skills add")
+    upg_p.add_argument("--skip-cli", action="store_true", help="Skip uv tool install --force")
+    upg_p.add_argument(
+        "--skip-governance", action="store_true", help="Skip arr governance sync",
+    )
+    upg_p.add_argument("--skip-context", action="store_true", help="Skip arr sync context")
+    upg_p.add_argument(
+        "--dry-run", action="store_true",
+        help="Preview planned commands without installing or modifying files",
+    )
+    _add_json_flag(upg_p)
 
     token_p = sub.add_parser(
         "token",
@@ -757,6 +794,22 @@ def _handle_index(args: argparse.Namespace) -> dict[str, Any]:
     return core.ensure_requirements_meta_files(project["id"], create_if_missing=True)
 
 
+def _handle_upgrade(args: argparse.Namespace) -> dict[str, Any]:
+    targets = parse_list_arg(getattr(args, "targets", ""), allow_comma=True)
+    return upgrade.run_upgrade(
+        project_id=args.project,
+        targets=targets or None,
+        global_skills=args.global_skills,
+        inline=args.inline,
+        source=args.source,
+        skip_skills=args.skip_skills,
+        skip_cli=args.skip_cli,
+        skip_governance=args.skip_governance,
+        skip_context=args.skip_context,
+        dry_run=args.dry_run,
+    )
+
+
 def _resolve_workspace_arg(workspace: str | None, project_id: str | None) -> str:
     if workspace:
         return workspace
@@ -898,6 +951,7 @@ _HANDLERS = {
     "governance": _handle_governance,
     "analysis": _handle_analysis,
     "index": _handle_index,
+    "upgrade": _handle_upgrade,
     "token": _handle_token,
     "uto": _handle_token,
     "adapter": _handle_adapter,

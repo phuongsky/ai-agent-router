@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Added one-command `arr upgrade` (`npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y`, `uv tool install --force ...`, `arr governance sync`, and `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`).
 - On macOS/Linux the registry, generated adapter configs, and adapter journal now default to `$XDG_DATA_HOME` (`~/.local/share`) next to UTO data instead of `~/AppData/Local`, while automatically falling back to existing legacy data if present (`_paths.py`).
 - Modularized monolithic `core.py` into single-responsibility modules (`registry.py`, `scan.py`, `requirements.py`, `context_sync.py`, `brg.py`, `brg_templates.py`, `_fsutil.py`, `_paths.py`, `secret_filter.py`) while keeping `core.py` as a full compatibility facade.
 - Added concise cross-platform human documentation in `docs/` (`concepts.md`, `cli-reference.md`, `governance.md`, `analysis-cache.md`, `token-optimizer.md`, `usage.md`), slimmed `skills/requirement-router/SKILL.md`, consolidated `adapters/README.md`, added `SECURITY.md`, expanded `CONTRIBUTING.md`, moved `install-windows.ps1` to `scripts/`, and removed redundant `requirements.txt` and `run-tests.ps1`.

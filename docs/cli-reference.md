@@ -28,6 +28,7 @@ when running without a local install.
 | `index` | — | Regenerate `_index.md` and `_routing-rules.md` | `arr index --json` |
 | `token` | `uto` | Universal Token Optimizer (`estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`) | `arr token doctor --json` |
 | `adapter` | — | Universal Agent Adapter (`detect`, `generate`, `apply --dry-run/--confirm`, `rollback`, `status`) | `arr adapter detect --json` |
+| `upgrade` | — | Refresh skills, upgrade CLI binary, sync governance & `.agent/.claude/.gemini` context | `arr upgrade --json` |
 
 ## Command options
 
@@ -61,6 +62,8 @@ when running without a local install.
   Runs Universal Token Optimizer subcommands: `estimate`, `optimize`, `search`, `memory`, `stats`, `inventory`, `audit`, `doctor`. See [token-optimizer.md](token-optimizer.md).
 - **`arr adapter (detect|generate|apply|rollback|status) [options] [--json]`**
   Detects Antigravity, Claude Code, and Codex, generates separate MCP config fragments, simulates (`--dry-run`) or safely merges configs (`--confirm`, checking `<cli> mcp get` before `mcp add`), and rolls back only UTO-managed changes (`rollback --confirm`).
+- **`arr upgrade [--targets TARGETS] [-g|--global-skills] [--source SPEC] [--inline] [--skip-skills] [--skip-cli] [--skip-governance] [--skip-context] [--dry-run] [--project ID] [--json]`**
+  Runs `npx skills add ...`, `uv tool install --force ...` (automatically adding `--editable` for local directories), `arr governance sync`, and `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md` in a single command (auto-registering the workspace if unregistered).
 
 For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
 `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `GOVERNANCE_PACK_NOT_FOUND`,

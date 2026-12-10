@@ -1076,3 +1076,17 @@ arr analysis index [--project ID] [--json]
 - **Source kinds** (detected automatically): `code` (text files; Git blob id when the project is a Git work tree, otherwise sha256), `doc` (`.docx .pdf .xlsx .pptx ...`; sha256 of the bytes), `url` (`http(s)` links; TTL, default 30 days; `check --online` / `save --fetch-urls` compare ETag, then body hash, then Last-Modified).
 - **Safety:** paths must stay inside the project root; secret files (`.env*`, keys) and URLs with credentials or secret query parameters are refused; online access is opt-in, public hosts only, redirects are not followed; the CLI never commits, pushes or deletes.
 
+---
+
+### 18. `arr upgrade`
+
+Run the full project upgrade pipeline in a single command (`npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y`, `uv tool install --force ...`, `arr governance sync`, and `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`):
+
+```bash
+uvx --from git+https://github.com/phuongsky/ai-agent-router arr upgrade [--global-skills|-g] [--targets AGENTS.md,CLAUDE.md,GEMINI.md] [--source SPEC_OR_PATH] [--inline] [--skip-skills] [--skip-cli] [--skip-governance] [--skip-context] [--dry-run] [--project ID] [--json]
+```
+
+- Auto-registers CWD if not yet in `projects.json` (unless `--dry-run`).
+- When `--source` is an existing local directory, automatically adds `--editable` before `--force` install.
+- Uses the newly installed `arr` binary for `governance sync` and `sync context` when Step 2 upgrades the CLI.
+
