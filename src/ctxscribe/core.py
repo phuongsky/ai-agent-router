@@ -14,6 +14,7 @@ from .context_sync import (
 )
 from .registry import (
     APP_HOME,
+    CONFIG_FILE,
     CONFIG_NAME,
     LEGACY_CONFIG_NAME,
     MIN_RULE_CONFIDENCE,
@@ -25,6 +26,7 @@ from .registry import (
     ProjectNotFound,
     RouterError,
     UnsafePath,
+    active_modules,
     add_modules,
     auto_register_project,
     check_migrated,
@@ -41,11 +43,15 @@ from .registry import (
     migration_needed,
     normalize,
     now_local,
+    project_config_name,
     read_json,
     register_project,
+    resolve_config_file,
+    resolve_project_config_dir,
     safe_path,
     save_registry,
     slugify,
+    uses_unified_config,
     write_json_atomic,
 )
 from .requirements import (
@@ -84,8 +90,13 @@ from .scan import (
 
 __all__ = [
     "APP_HOME",
+    "CONFIG_FILE",
     "CONFIG_NAME",
+    "LEGACY_CONFIG_NAME",
     "MIN_RULE_CONFIDENCE",
+    "active_modules",
+    "project_config_name",
+    "resolve_project_config_dir",
     "MODULES_NAME",
     "REGISTRY_PATH",
     "GovernancePackNotFound",

@@ -18,7 +18,9 @@ from .registry import (
     get_project,
     normalize,
     now_local,
+    project_config_name,
     safe_path,
+    uses_unified_config,
 )
 
 _MIN_CONTAINMENT_TOKENS = 8
@@ -173,7 +175,7 @@ def save_requirement(
     target = safe_path(root, module["file"])
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    with file_lock(root / CONFIG_NAME / "requirements"):
+    with file_lock(root / project_config_name(root) / "requirements"):
         fp = fingerprint(request_text)
         marker = f"<!-- arr-fingerprint:{fp} -->"
         current = (
@@ -289,7 +291,11 @@ def export_requirements(
     if output_path:
         dest_path = safe_path(root, output_path)
     else:
-        dest_path = root / CONFIG_NAME / "export" / "requirements-bundle.md"
+        cfg_name = project_config_name(root)
+        if uses_unified_config(root):
+            dest_path = root / cfg_name / "_generated" / "requirements-bundle.md"
+        else:
+            dest_path = root / cfg_name / "export" / "requirements-bundle.md"
 
     pname = project.get("name", project_id)
     lines: list[str] = [
@@ -589,7 +595,8 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
     """Generate or update the Master Index (_index.md) in .ctxscribe/requirements."""
     project = get_project(project_id)
     root = Path(project["root"]).resolve()
-    req_dir = root / CONFIG_NAME / "requirements"
+    cfg_name = project_config_name(root)
+    req_dir = root / cfg_name / "requirements"
     if not req_dir.is_dir():
         raise RouterError(f"Requirements directory does not exist for project '{project_id}'.")
 
@@ -604,7 +611,7 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
     for mod in modules_data:
         mid = mod["id"]
         mname = mod.get("name", mid)
-        mfile_rel = mod.get("file", f"{CONFIG_NAME}/requirements/{mid}/{mid}-requirement.md")
+        mfile_rel = mod.get("file", f"{cfg_name}/requirements/{mid}/{mid}-requirement.md")
         mfile_full = safe_path(root, mfile_rel)
         prefix = _id_prefix(mid, [m["id"] for m in modules_data])
 
@@ -669,7 +676,7 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
     lines: list[str] = [
         "# AI Requirement Router — Bảng Chỉ Mục Tổng Hợp (Master Index)",
         "",
-        f"> **Tài liệu chỉ mục:** `{CONFIG_NAME}/requirements/_index.md`  ",
+        f"> **Tài liệu chỉ mục:** `{cfg_name}/requirements/_index.md`  ",
         f"> **Dự án:** `{project_id}`  ",
         f"> **Cập nhật lần cuối:** {today}  ",
         "> **Tự động đồng bộ bởi:** AI Requirement Router (`arr`)  ",
@@ -752,14 +759,15 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
         "",
     ])
 
-    index_file = req_dir / "_index.md"
+    out_dir = (root / cfg_name / "_generated") if uses_unified_config(root) else req_dir
+    index_file = out_dir / "_index.md"
     existed = index_file.is_file()
     atomic_write_text(index_file, "\n".join(lines))
 
     try:
         rel_index = index_file.relative_to(root).as_posix()
     except ValueError:
-        rel_index = f"{CONFIG_NAME}/requirements/_index.md"
+        rel_index = f"{cfg_name}/_generated/_index.md" if uses_unified_config(root) else f"{cfg_name}/requirements/_index.md"
 
     return {
         "status": "updated" if existed else "created",
@@ -776,7 +784,8 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
     """Generate or update _routing-rules.md inside .ctxscribe/requirements."""
     project = get_project(project_id)
     root = Path(project["root"]).resolve()
-    req_dir = root / CONFIG_NAME / "requirements"
+    cfg_name = project_config_name(root)
+    req_dir = root / cfg_name / "requirements"
     if not req_dir.is_dir():
         raise RouterError(f"Requirements directory does not exist for project '{project_id}'.")
 
@@ -785,7 +794,7 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
     lines: list[str] = [
         "# AI Requirement Router — Từ Điển Định Tuyến & Cơ Chế Tự Động Ghi Yêu Cầu",
         "",
-        f"> **Tài liệu cấu hình & chỉ thị:** `{CONFIG_NAME}/requirements/_routing-rules.md`  ",
+        f"> **Tài liệu cấu hình & chỉ thị:** `{cfg_name}/requirements/_routing-rules.md`  ",
         f"> **Dự án:** `{project_id}`  ",
         "> **Phiên bản:** 2.0  ",
         f"> **Cập nhật:** {now_local()}  ",
@@ -847,7 +856,7 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
     for mod in modules_data:
         mid = mod["id"]
         mname = mod.get("name", mid)
-        mfile_rel = mod.get("file", f"{CONFIG_NAME}/requirements/{mid}/{mid}-requirement.md")
+        mfile_rel = mod.get("file", f"{cfg_name}/requirements/{mid}/{mid}-requirement.md")
         prefix = _id_prefix(mid, [m["id"] for m in modules_data])
         aliases = mod.get("aliases", [])
         aliases_str = ", ".join(aliases) if aliases else mname
@@ -875,7 +884,7 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
         '  "module_prefix": "STU",',
         '  "feature": "Student List",',
         '  "type": "ui",',
-        f'  "target_file": "{CONFIG_NAME}/requirements/students/student-requirement.md",',
+        f'  "target_file": "{cfg_name}/requirements/students/student-requirement.md",',
         '  "related_modules": [],',
         '  "title": "Thêm cột ngày sinh vào danh sách học viên",',
         '  "description": "Bổ sung cột ngày sinh và bộ lọc chi nhánh",',
@@ -890,14 +899,15 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
         "",
     ])
 
-    routing_file = req_dir / "_routing-rules.md"
+    out_dir = (root / cfg_name / "_generated") if uses_unified_config(root) else req_dir
+    routing_file = out_dir / "_routing-rules.md"
     existed = routing_file.is_file()
     atomic_write_text(routing_file, "\n".join(lines))
 
     try:
         rel_routing = routing_file.relative_to(root).as_posix()
     except ValueError:
-        rel_routing = f"{CONFIG_NAME}/requirements/_routing-rules.md"
+        rel_routing = f"{cfg_name}/_generated/_routing-rules.md" if uses_unified_config(root) else f"{cfg_name}/requirements/_routing-rules.md"
 
     return {
         "status": "updated" if existed else "created",
@@ -914,7 +924,8 @@ def ensure_requirements_meta_files(
     """Generate/update _index.md and _routing-rules.md when requirements directory exists."""
     project = get_project(project_id)
     root = Path(project["root"]).resolve()
-    req_dir = root / CONFIG_NAME / "requirements"
+    cfg_name = project_config_name(root)
+    req_dir = root / cfg_name / "requirements"
     if not req_dir.is_dir():
         if create_if_missing:
             req_dir.mkdir(parents=True, exist_ok=True)

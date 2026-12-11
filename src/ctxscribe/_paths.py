@@ -44,3 +44,19 @@ def resolve_data_path(*parts: str) -> Path:
         if old.exists():
             return old
     return current
+
+
+def resolve_app_data_dir(primary: str = "ctxscribe", legacy_name: str = "AIRequirementRouter") -> Path:
+    """Resolve per-user app data dir, preferring ``primary`` and falling back to ``legacy_name``."""
+    current = data_root() / primary
+    if current.exists():
+        return current
+    legacy_local = data_root() / legacy_name
+    if legacy_local.exists():
+        return legacy_local
+    leg = legacy_root()
+    if leg is not None:
+        old = leg / legacy_name
+        if old.exists():
+            return old
+    return current

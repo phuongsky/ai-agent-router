@@ -29,7 +29,7 @@ from .brg_templates import (
     _build_rule_index,
     _build_top_governance_readme,
 )
-from .registry import CONFIG_NAME, get_modules, get_project
+from .registry import CONFIG_NAME, get_modules, get_project, project_config_name
 
 
 def init_governance(
@@ -45,7 +45,8 @@ def init_governance(
     root = Path(project["root"]).resolve()
     modules_data = get_modules(project)
 
-    gov_dir = root / CONFIG_NAME / "governance"
+    cfg_name = project_config_name(root)
+    gov_dir = root / cfg_name / "governance"
     br_dir = gov_dir / "business-rules"
     existed = br_dir.is_dir() and (br_dir / "GOVERNANCE.md").is_file()
 
@@ -140,8 +141,8 @@ def init_governance(
         "project_id": project_id,
         "governance_dir": str(gov_dir),
         "business_rules_dir": str(br_dir),
-        "relative_governance_dir": f"{CONFIG_NAME}/governance",
-        "relative_business_rules_dir": f"{CONFIG_NAME}/governance/business-rules",
+        "relative_governance_dir": f"{cfg_name}/governance",
+        "relative_business_rules_dir": f"{cfg_name}/governance/business-rules",
         "modules": [m["id"] for m in modules_data],
         "created_files": created_files,
         "rules_count": len(rules_summary),
@@ -156,7 +157,8 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
     project = get_project(project_id)
     root = Path(project["root"]).resolve()
     modules_data = get_modules(project)
-    gov_dir = root / CONFIG_NAME / "governance"
+    cfg_name = project_config_name(root)
+    gov_dir = root / cfg_name / "governance"
     br_dir = gov_dir / "business-rules"
 
     initialized = br_dir.is_dir() and (br_dir / "GOVERNANCE.md").is_file()
@@ -204,8 +206,8 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
         "initialized": initialized,
         "governance_dir": str(gov_dir),
         "business_rules_dir": str(br_dir),
-        "relative_governance_dir": f"{CONFIG_NAME}/governance",
-        "relative_business_rules_dir": f"{CONFIG_NAME}/governance/business-rules",
+        "relative_governance_dir": f"{cfg_name}/governance",
+        "relative_business_rules_dir": f"{cfg_name}/governance/business-rules",
         "modules": [m["id"] for m in modules_data],
         "configured_module_rules_dirs": existing_mod_dirs,
         "rules_count": len(discovered_rules),

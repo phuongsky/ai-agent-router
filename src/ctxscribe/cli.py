@@ -1,5 +1,8 @@
+"""Compatibility CLI shim for ``python -m requirement_router.cli``."""
+
 from __future__ import annotations
 
+<<<<<<<< HEAD:src/ctxscribe/cli.py
 import argparse
 import json
 import os
@@ -1035,6 +1038,10 @@ def main(args: list[str] | None = None) -> int:
     _emit(cli_envelope(True, data=result))
     return 0
 
+========
+from ctxscribe.cli import *  # noqa: F403
+from ctxscribe.cli import main
+>>>>>>>> 3a437f3e93e6cb160e9dbe0a49e7ddeb52e9625e:src/requirement_router/cli.py
 
 if __name__ == "__main__":
     raise SystemExit(main())
