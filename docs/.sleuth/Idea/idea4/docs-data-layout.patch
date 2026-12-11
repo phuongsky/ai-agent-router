@@ -1,0 +1,57 @@
+diff --git a/docs/concepts.md b/docs/concepts.md
+index 3f31f39..03b9afc 100644
+--- a/docs/concepts.md
++++ b/docs/concepts.md
+@@ -40,6 +40,52 @@ The AI agent provides semantic module selection. The router verifies:
+ 
+ The router never trusts an arbitrary filesystem path from the agent.
+ 
++## Project data layout
++
++Everything the tool writes for a project lives under one directory, `.ctxscribe/` (named
++`.requirement-router/` before 2.3; `ctxscribe migrate` moves old projects).
++
++### Current layout
++
++```text
++.ctxscribe/
++├── modules.json                 # module list (id, name, aliases, requirement file)
++├── requirements/<module>/       # created by the first `ctxscribe save` for a module
++├── analysis/<module>/           # one canonical, freshness-checked analysis per subject
++│   ├── <subject>.md
++│   └── <subject>.sources.json
++├── governance/                  # created by `ctxscribe governance init`
++│   ├── governance.json          # installed packs
++│   ├── business-rules/          # BRG rules; rules/<module>/ appears with the first real rule
++│   ├── .ai/                     # agent compliance directives
++│   └── .investigation/          # only after `ctxscribe governance pack add investigation`
++└── export/                      # bundles written by `ctxscribe export`
++```
++
++Per-module governance scaffolding (domain profiles) is created only for `general` and for modules
++that already have a recorded requirement or a saved analysis; pass `--all-modules` to scaffold every
++registered module.
++
++### Target layout (roadmap)
++
++The direction for the data directory is one source per piece of information, files created only when
++they have real content, and everything derived kept apart so it can be git-ignored. Items marked
++*planned* are not implemented yet.
++
++```text
++.ctxscribe/
++├── config.json                  # single source: module list + governance settings (planned)
++├── AGENTS.md                    # the single context file (managed block)
++├── requirements/<module>/       # created only on the first `ctxscribe save`
++│   └── REQ-<id>.md
++├── rules/<module>/BR-<id>.md    # one file per rule, frontmatter instead of rule.yaml; created when a real rule exists (planned)
++├── analysis/<module>/           # formerly governance/.doc/modules/
++│   ├── <subject>.md
++│   └── <subject>.sources.json
++├── packs/investigation/         # present only after `ctxscribe governance pack add investigation` (planned)
++└── _generated/                  # index, routing, export: reproducible, can be git-ignored (planned)
++```
++
+ ## Requirement Format
+ 
+ Each saved item includes:
