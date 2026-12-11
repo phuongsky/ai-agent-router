@@ -76,8 +76,8 @@ class UpgradeTestCase(unittest.TestCase):
         self.assertTrue(agents.is_file())
         self.assertTrue(claude.is_file())
         self.assertTrue(gemini.is_file())
-        self.assertIn("@.ctxscribe/AGENTS.md", claude.read_text(encoding="utf-8"))
-        self.assertIn("@.ctxscribe/AGENTS.md", gemini.read_text(encoding="utf-8"))
+        self.assertIn("@../.agent/AGENTS.md", claude.read_text(encoding="utf-8"))
+        self.assertIn("@../.agent/AGENTS.md", gemini.read_text(encoding="utf-8"))
 
     def test_full_upgrade_invokes_expected_tools_in_order(self) -> None:
         calls: list[list[str]] = []

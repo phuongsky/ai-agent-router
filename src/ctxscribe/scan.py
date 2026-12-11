@@ -10,7 +10,6 @@ from .registry import (
     CONFIG_NAME,
     MODULES_NAME,
     get_project,
-    project_config_name,
     read_json,
     slugify,
     write_json_atomic,
@@ -127,8 +126,7 @@ def infer_modules_from_scan(
     model_files: list[str],
 ) -> list[dict[str, Any]]:
     """Infer candidate business modules from scanned source artifacts."""
-    cfg_name = project_config_name(root)
-    config_dir = root / cfg_name
+    config_dir = root / CONFIG_NAME
     existing_data = read_json(config_dir / MODULES_NAME, default={"modules": []})
     existing_modules = existing_data.get("modules", []) if isinstance(existing_data, dict) else []
     existing_ids = {m["id"].casefold() for m in existing_modules if "id" in m}
@@ -193,7 +191,7 @@ def infer_modules_from_scan(
         for a in clean_aliases:
             used_aliases.add(a.casefold())
 
-        file_path = f"{cfg_name}/requirements/{mod_id}/{mod_id}-requirement.md"
+        file_path = f"{CONFIG_NAME}/requirements/{mod_id}/{mod_id}-requirement.md"
         inferred.append({
             "id": mod_id,
             "name": mod_name,
@@ -351,8 +349,7 @@ def scan_project(
         model_files=model_files,
     )
 
-    cfg_name = project_config_name(root)
-    config_dir = root / cfg_name
+    config_dir = root / CONFIG_NAME
     config_dir.mkdir(parents=True, exist_ok=True)
     new_modules_path = config_dir / "new_modules.json"
     write_json_atomic(new_modules_path, {
@@ -369,7 +366,7 @@ def scan_project(
         "model_files": model_files,
         "route_files": route_files,
         "docs": docs,
-        "new_modules_file": f"{cfg_name}/new_modules.json",
+        "new_modules_file": f"{CONFIG_NAME}/new_modules.json",
         "generated_modules": inferred_modules,
         "truncated": truncated,
     }

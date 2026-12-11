@@ -69,7 +69,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertEqual(rc1, 0)
         self.assertEqual(p1["data"]["status"], "initialized")
         self.assertTrue((gov_dir / "AGENTS.md").is_file())
-        self.assertTrue((self.project_dir / ".ctxscribe" / "config.json").is_file())
+        self.assertTrue((gov_dir / "governance.json").is_file())
         self.assertTrue((gov_dir / ".ai" / "common" / "GUARDRAILS.md").is_file())
         self.assertFalse((gov_dir / ".investigation").exists())
         self.assertFalse((gov_dir / ".sleuth").exists())
@@ -238,7 +238,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertNotIn("<!-- arr:begin", gov_readme)
         self.assertIn("`investigation`", gov_readme)
 
-        agents_md = (self.project_dir / ".ctxscribe" / "AGENTS.md").read_text(encoding="utf-8")
+        agents_md = (self.project_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("<!-- arr:begin v1 -->", agents_md)
         self.assertIn(".ctxscribe/governance/AGENTS.md", agents_md)
         self.assertIn("`investigation`", agents_md)
