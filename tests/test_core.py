@@ -70,12 +70,12 @@ class CoreTestCase(unittest.TestCase):
         self.assertEqual(second["status"], "duplicate")
         target_path = Path(first["file"]).resolve()
         self.assertTrue(target_path.is_file())
-        self.assertTrue(target_path.is_relative_to((self.project / ".requirement-router").resolve()))
+        self.assertTrue(target_path.is_relative_to((self.project / ".ctxscribe").resolve()))
 
     def test_default_modules_inside_config_dir(self) -> None:
         mods = core.default_modules()
         for m in mods["modules"]:
-            self.assertTrue(m["file"].startswith(".requirement-router/"), f"{m['id']} file not in .requirement-router: {m['file']}")
+            self.assertTrue(m["file"].startswith(".ctxscribe/"), f"{m['id']} file not in .ctxscribe: {m['file']}")
 
     def test_ensure_gitignore_entry(self) -> None:
         test_dir = self.tmp_path / "git-project"
@@ -83,7 +83,7 @@ class CoreTestCase(unittest.TestCase):
         # Test creation of .gitignore (Git-first: ignores transient/lock files only)
         self.assertTrue(core.ensure_gitignore_entry(test_dir))
         gi_content = (test_dir / ".gitignore").read_text(encoding="utf-8")
-        self.assertNotIn(".requirement-router/\n", gi_content)
+        self.assertNotIn(".ctxscribe/\n", gi_content)
         self.assertIn("*.arr-tmp", gi_content)
         self.assertIn("*.lock", gi_content)
 
@@ -104,11 +104,11 @@ class CoreTestCase(unittest.TestCase):
         # Existing whole-directory ignore is respected as explicit private-mode choice
         test_dir_3 = self.tmp_path / "private-git-project"
         test_dir_3.mkdir()
-        (test_dir_3 / ".gitignore").write_text(".requirement-router/\n", encoding="utf-8")
+        (test_dir_3 / ".gitignore").write_text(".ctxscribe/\n", encoding="utf-8")
         self.assertFalse(core.ensure_gitignore_entry(test_dir_3))
 
     def test_reject_path_traversal(self) -> None:
-        config = self.project / ".requirement-router" / "modules.json"
+        config = self.project / ".ctxscribe" / "config.json"
         data = json.loads(config.read_text(encoding="utf-8"))
         data["modules"][0]["file"] = "../../outside.md"
         config.write_text(json.dumps(data), encoding="utf-8")
@@ -208,10 +208,10 @@ class CoreTestCase(unittest.TestCase):
             self.assertNotIn(".env", item)
             self.assertNotIn("server.key", item)
 
-        # Verify new_modules.json was generated inside .requirement-router
-        new_modules_path = proj_dir / ".requirement-router" / "new_modules.json"
+        # Verify new_modules.json was generated inside .ctxscribe
+        new_modules_path = proj_dir / ".ctxscribe" / "new_modules.json"
         self.assertTrue(new_modules_path.is_file())
-        self.assertEqual(scan_result["new_modules_file"], ".requirement-router/new_modules.json")
+        self.assertEqual(scan_result["new_modules_file"], ".ctxscribe/new_modules.json")
         new_mods_data = json.loads(new_modules_path.read_text(encoding="utf-8"))
         inferred_ids = [m["id"] for m in new_mods_data.get("modules", [])]
         self.assertIn("orders", inferred_ids)
@@ -226,13 +226,13 @@ class CoreTestCase(unittest.TestCase):
             {
                 "id": "orders",
                 "name": "Orders",
-                "file": ".requirement-router/requirements/orders/orders-requirement.md",
+                "file": ".ctxscribe/requirements/orders/orders-requirement.md",
                 "aliases": ["orders", "order", "đơn hàng", "don hang"],
             },
             {
                 "id": "calendar",
                 "name": "Calendar",
-                "file": ".requirement-router/requirements/calendar/calendar-requirement.md",
+                "file": ".ctxscribe/requirements/calendar/calendar-requirement.md",
                 "aliases": ["calendar", "lịch", "lich"],
             },
         ]
@@ -247,19 +247,19 @@ class CoreTestCase(unittest.TestCase):
             {
                 "id": "orders",  # duplicate ID -> skipped_existing
                 "name": "Orders Duplicate",
-                "file": ".requirement-router/requirements/orders/orders.md",
+                "file": ".ctxscribe/requirements/orders/orders.md",
                 "aliases": ["orders-new"],
             },
             {
                 "id": "sales-conflict",  # alias conflict with existing 'orders' alias 'don hang'
                 "name": "Sales Conflict",
-                "file": ".requirement-router/requirements/sales/sales.md",
+                "file": ".ctxscribe/requirements/sales/sales.md",
                 "aliases": ["don hang", "sales"],
             },
             {
                 "id": "invoices",  # valid new module
                 "name": "Invoices",
-                "file": ".requirement-router/requirements/invoices/invoices.md",
+                "file": ".ctxscribe/requirements/invoices/invoices.md",
                 "aliases": ["invoices", "invoice", "hóa đơn", "hoa don"],
             },
         ]
@@ -276,7 +276,7 @@ class CoreTestCase(unittest.TestCase):
             {
                 "id": "dry-module",
                 "name": "Dry Module",
-                "file": ".requirement-router/requirements/dry/dry.md",
+                "file": ".ctxscribe/requirements/dry/dry.md",
                 "aliases": ["dry"],
             }
         ]
@@ -291,7 +291,7 @@ class CoreTestCase(unittest.TestCase):
         core.register_project("val-app", "Val App", str(proj_dir))
 
         # Invalid ID (capital letters, symbols)
-        bad_id = [{"id": "Bad_ID", "name": "Bad", "file": ".requirement-router/r.md", "aliases": ["bad"]}]
+        bad_id = [{"id": "Bad_ID", "name": "Bad", "file": ".ctxscribe/r.md", "aliases": ["bad"]}]
         with self.assertRaises(core.RouterError):
             core.add_modules("val-app", bad_id)
 
@@ -301,7 +301,7 @@ class CoreTestCase(unittest.TestCase):
             core.add_modules("val-app", bad_path)
 
         # Unknown keys
-        extra_keys = [{"id": "extra", "name": "Extra", "file": ".requirement-router/r.md", "aliases": ["extra"], "unknown": True}]
+        extra_keys = [{"id": "extra", "name": "Extra", "file": ".ctxscribe/r.md", "aliases": ["extra"], "unknown": True}]
         with self.assertRaises(core.RouterError):
             core.add_modules("val-app", extra_keys)
 
@@ -311,7 +311,7 @@ class CoreTestCase(unittest.TestCase):
         core.register_project("sync-app", "Sync App", str(proj_dir))
 
         # Add duplicate requirement IDs
-        req_file = proj_dir / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        req_file = proj_dir / ".ctxscribe" / "requirements" / "students" / "student-requirement.md"
         req_file.parent.mkdir(parents=True, exist_ok=True)
         req_file.write_text(
             "## REQ-STU-0001: Student One\n\nContent\n\n## REQ-STU-0001: Student Duplicate\n\nContent 2",
@@ -338,40 +338,42 @@ class CoreTestCase(unittest.TestCase):
             self.assertIn(expected, res["targets_created"])
             self.assertTrue((proj_dir / expected).is_file())
 
-        agents_content = (proj_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
+        agents_content = (proj_dir / ".ctxscribe" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("<!-- arr:begin v1 -->", agents_content)
         self.assertIn("<!-- arr:end -->", agents_content)
         self.assertIn("Requirements Index", agents_content)
 
+        agent_pointer = (proj_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
         claude_content = (proj_dir / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
         gemini_content = (proj_dir / ".gemini" / "GEMINI.md").read_text(encoding="utf-8")
-        self.assertIn("@../.agent/AGENTS.md", claude_content)
-        self.assertIn("@../.agent/AGENTS.md", gemini_content)
+        self.assertIn("@.ctxscribe/AGENTS.md", agent_pointer)
+        self.assertIn("@.ctxscribe/AGENTS.md", claude_content)
+        self.assertIn("@.ctxscribe/AGENTS.md", gemini_content)
 
-        # Requirements _index.md links dynamically to .agent/AGENTS.md
+        # Requirements _index.md links dynamically to .ctxscribe/AGENTS.md
         core.ensure_requirements_meta_files("ctx-app", create_if_missing=True)
-        idx_text = (proj_dir / ".requirement-router" / "requirements" / "_index.md").read_text(encoding="utf-8")
-        self.assertIn("(../../.agent/AGENTS.md)", idx_text)
+        idx_text = (proj_dir / ".ctxscribe" / "_generated" / "_index.md").read_text(encoding="utf-8")
+        self.assertIn("(../AGENTS.md)", idx_text)
 
-        # Sync status points at the resolved .agent/AGENTS.md target
+        # Sync status points at the resolved .ctxscribe/AGENTS.md target
         status_res = core.get_sync_status("ctx-app")
-        self.assertEqual(status_res["context_block"]["target"], ".agent/AGENTS.md")
+        self.assertEqual(status_res["context_block"]["target"], ".ctxscribe/AGENTS.md")
         self.assertTrue(status_res["context_block"]["exists"])
 
-        # 2. Update existing .agent/AGENTS.md preserves surrounding content
+        # 2. Update existing .ctxscribe/AGENTS.md preserves surrounding content
         outdated_block = agents_content.replace("Requirements Index", "Old Index")
-        (proj_dir / ".agent" / "AGENTS.md").write_text(
+        (proj_dir / ".ctxscribe" / "AGENTS.md").write_text(
             "# Top Header\n\n" + outdated_block + "\n# Bottom Notes", encoding="utf-8"
         )
         res_update = core.sync_context("ctx-app", targets=["AGENTS.md"])
-        self.assertIn(".agent/AGENTS.md", res_update["targets_updated"])
-        updated_content = (proj_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn(".ctxscribe/AGENTS.md", res_update["targets_updated"])
+        updated_content = (proj_dir / ".ctxscribe" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertTrue(updated_content.startswith("# Top Header"))
         self.assertTrue(updated_content.endswith("# Bottom Notes"))
         self.assertIn("Requirements Index", updated_content)
 
         # 3. Corrupted marker raises
-        (proj_dir / ".agent" / "AGENTS.md").write_text("<!-- arr:begin v1 --> missing end", encoding="utf-8")
+        (proj_dir / ".ctxscribe" / "AGENTS.md").write_text("<!-- arr:begin v1 --> missing end", encoding="utf-8")
         with self.assertRaises(core.RouterError):
             core.sync_context("ctx-app", targets=["AGENTS.md"])
 
@@ -392,18 +394,18 @@ class CoreTestCase(unittest.TestCase):
         self.assertNotIn("node_modules/pkg/AGENTS.md", res["targets_updated"])
         self.assertEqual((proj_dir / "node_modules" / "pkg" / "AGENTS.md").read_text(encoding="utf-8"), "# Ignore me\n")
 
-        self.assertIn("@../AGENTS.md", (proj_dir / "docs" / "claude.md").read_text(encoding="utf-8"))
-        self.assertIn("@../AGENTS.md", (proj_dir / ".gemini" / "GEMINI.md").read_text(encoding="utf-8"))
+        self.assertIn("@.ctxscribe/AGENTS.md", (proj_dir / "docs" / "claude.md").read_text(encoding="utf-8"))
+        self.assertIn("@.ctxscribe/AGENTS.md", (proj_dir / ".gemini" / "GEMINI.md").read_text(encoding="utf-8"))
         core.ensure_requirements_meta_files("discover-app", create_if_missing=True)
-        idx_text = (proj_dir / ".requirement-router" / "requirements" / "_index.md").read_text(encoding="utf-8")
-        self.assertIn("(../../AGENTS.md)", idx_text)
+        idx_text = (proj_dir / ".ctxscribe" / "_generated" / "_index.md").read_text(encoding="utf-8")
+        self.assertIn("(../AGENTS.md)", idx_text)
 
     def test_export_requirements(self) -> None:
         proj_dir = self.tmp_path / "export-app"
         proj_dir.mkdir()
         core.register_project("export-app", "Export App", str(proj_dir))
 
-        req_file = proj_dir / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        req_file = proj_dir / ".ctxscribe" / "requirements" / "students" / "student-requirement.md"
         req_file.parent.mkdir(parents=True, exist_ok=True)
         req_file.write_text("## REQ-STU-0001: First Requirement\n\nAcceptance criteria.", encoding="utf-8")
 
@@ -411,12 +413,12 @@ class CoreTestCase(unittest.TestCase):
         dry_res = core.export_requirements("export-app", dry_run=True)
         self.assertTrue(dry_res["dry_run"])
         self.assertEqual(dry_res["requirements_count"], 1)
-        self.assertFalse((proj_dir / ".requirement-router" / "export" / "requirements-bundle.md").exists())
+        self.assertFalse((proj_dir / ".ctxscribe" / "_generated" / "requirements-bundle.md").exists())
 
         # Real export
         res = core.export_requirements("export-app", dry_run=False)
         self.assertFalse(res["dry_run"])
-        bundle_path = proj_dir / ".requirement-router" / "export" / "requirements-bundle.md"
+        bundle_path = proj_dir / ".ctxscribe" / "_generated" / "requirements-bundle.md"
         self.assertTrue(bundle_path.is_file())
         bundle_text = bundle_path.read_text(encoding="utf-8")
         self.assertIn("# Requirements Bundle — Export App", bundle_text)
@@ -491,7 +493,7 @@ class CoreTestCase(unittest.TestCase):
         core.auto_register_project(path=fresh_dir, project_id="fresh-plan", name="Fresh Plan")
 
         # Confirm requirement file does NOT exist yet
-        rr_dir = fresh_dir / ".requirement-router"
+        rr_dir = fresh_dir / ".ctxscribe"
         req_file = rr_dir / "requirements" / "students" / "student-requirement.md"
         plan_file = rr_dir / "requirements" / "students" / "student-requirement-analysis-plan.md"
         self.assertFalse(req_file.is_file(), "Requirement file should not exist before first plan call")
@@ -516,14 +518,11 @@ class CoreTestCase(unittest.TestCase):
         # 1. Initialize governance
         gov_res = core.init_governance("gov-crm")
         self.assertEqual(gov_res["status"], "initialized")
-        gov_path = proj_dir / ".requirement-router" / "governance"
+        gov_path = proj_dir / ".ctxscribe" / "governance"
         self.assertTrue(gov_path.is_dir())
-        self.assertTrue((gov_path / ".sleuth").is_dir())
-        self.assertTrue((gov_path / ".sleuth" / "README.md").is_file())
-        self.assertTrue((gov_path / ".doc").is_dir())
-        self.assertTrue((gov_path / ".doc" / "README.md").is_file())
-        self.assertTrue((gov_path / ".dbs").is_dir())
-        self.assertTrue((gov_path / ".dbs" / "README.md").is_file())
+        # README-only stub folders and PowerShell scripts are no longer generated
+        for stub in (".sleuth", ".doc", ".dbs", "scripts"):
+            self.assertFalse((gov_path / stub).exists(), stub)
         br_path = gov_path / "business-rules"
         self.assertTrue(br_path.is_dir())
 
@@ -551,13 +550,12 @@ class CoreTestCase(unittest.TestCase):
         self.assertTrue((br_path / "changes" / "rejected").is_dir())
         self.assertTrue((br_path / "changelog" / "CHANGELOG.md").is_file())
 
-        # Rules under business-rules/rules/: core + module subfolders from modules.json
+        # Rules under business-rules/rules/: only the core rule is generated
         self.assertTrue((br_path / "rules" / "core" / "BR-CORE-001" / "rule.yaml").is_file())
-        self.assertTrue((br_path / "rules" / "students").is_dir())
-        self.assertTrue((br_path / "rules" / "teachers").is_dir())
+        # No placeholder rule folders for modules: they appear with the first real rule
+        self.assertFalse((br_path / "rules" / "students").exists())
 
-        # Scripts & AI guides per Idea.md lines 150-164
-        self.assertTrue((gov_path / "scripts" / "brg" / "validate-rules.ps1").is_file())
+        # AI guides
         self.assertTrue((gov_path / ".ai" / "brg" / "BRG-MASTER.md").is_file())
         self.assertTrue((gov_path / ".ai" / "brg" / "AI-WORKFLOW.md").is_file())
         self.assertTrue((gov_path / ".ai" / "brg" / "IMPACT-ANALYSIS.md").is_file())
@@ -584,10 +582,11 @@ class CoreTestCase(unittest.TestCase):
         proj_dir.mkdir()
         core.auto_register_project(path=proj_dir, project_id="meta-crm", name="Meta CRM")
 
-        rr_dir = proj_dir / ".requirement-router"
+        rr_dir = proj_dir / ".ctxscribe"
         req_dir = rr_dir / "requirements"
-        index_file = req_dir / "_index.md"
-        routing_file = req_dir / "_routing-rules.md"
+        gen_dir = rr_dir / "_generated"
+        index_file = gen_dir / "_index.md"
+        routing_file = gen_dir / "_routing-rules.md"
 
         # 1. Before requirements/ exists: ensure_requirements_meta_files skips without creating files
         self.assertFalse(req_dir.exists())
