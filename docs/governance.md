@@ -16,7 +16,7 @@ ctxscribe governance validate                   # check links and frontmatter (r
 ctxscribe governance status                     # what is installed (read-only)
 ```
 
-Prefix with `uvx --from git+https://github.com/phuongsky/ai-agent-router ` when `ctxscribe` is not installed.
+Prefix with `uvx --from git+https://github.com/phuongsky/ctxaiscribe ` when `ctxscribe` is not installed.
 `--force` overwrites files you modified by hand; use it only deliberately.
 
 ## Packs

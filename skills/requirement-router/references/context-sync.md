@@ -24,7 +24,7 @@ How to share software requirements across team members and synchronize them into
 2. Save requirements via `ctxscribe save`.
 3. Check what needs committing:
    ```bash
-   uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe sync status --json
+   uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe sync status --json
    ```
 4. Commit the modified requirement Markdown files and `modules.json` to Git using standard commit workflows.
 
@@ -72,7 +72,7 @@ Run `ctxscribe search --query "<keyword>"` before adding new requirements.
 For stakeholders who do not use Git (such as Product Managers, Business Analysts, or clients) or for feeding requirements into Claude Projects or Gemini Gems:
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe export --bundle --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe export --bundle --json
 ```
 
 - Consolidates all registered module requirements into `.ctxscribe/export/requirements-bundle.md`.
@@ -83,7 +83,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe export --b
 
 ## 5. Agent procedure (share and sync)
 
-`$ARR` = `uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe`.
+`$ARR` = `uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe`.
 
 
 Requirements are plain Markdown in the project repo, so **Git is the source of truth**. There is no cloud upload. Other coding agents (Codex, Gemini CLI, Claude Code, Cursor) learn about the requirements from a small managed block in the project's `AGENTS.md`. Details: [references/context-sync.md](context-sync.md).

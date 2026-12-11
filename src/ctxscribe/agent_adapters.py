@@ -21,7 +21,7 @@ from ._paths import resolve_data_path
 
 SERVER_NAME = "uto"
 SUPPORTED_AGENTS = ("antigravity", "claude-code", "codex")
-UVX_GIT_SPEC = "git+https://github.com/phuongsky/ai-agent-router"
+UVX_GIT_SPEC = "git+https://github.com/phuongsky/ctxaiscribe"
 
 
 @dataclass

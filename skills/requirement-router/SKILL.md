@@ -16,7 +16,7 @@ Capture, classify, deduplicate and persist requirements into the project's Markd
 Throughout this file `$ARR` means:
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe
 ```
 
 (or plain `ctxscribe` if installed). Every command prints one JSON envelope on stdout: success `{"success": true, "data": {...}, "error": null}`, failure `exit 1` with `error.code`/`error.message`. Check `uv --version` first; if `uv` is missing, give <https://docs.astral.sh/uv/getting-started/installation/> and do not install anything without permission.

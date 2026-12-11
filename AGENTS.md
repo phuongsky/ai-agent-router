@@ -1,7 +1,7 @@
 # AI Requirement Router — portable agent instructions
 
 For any new or changed software requirement, use the `requirement-router` Agent Skill
-to execute the `ctxscribe` JSON CLI (`uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe <command> --json`,
+to execute the `ctxscribe` JSON CLI (`uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe <command> --json`,
 or `ctxscribe` directly if installed) — or use the `ai-requirement-router` MCP tools if configured.
 
 Autonomous Chat Capture Rule (CRITICAL — ZERO-PROMPT AUTO-SAVE):

@@ -86,7 +86,7 @@ Only `id`, `name`, `file`, `aliases`. Do not add other keys.
 
 ## Agent procedure (scan → modules.json)
 
-`$ARR` = `uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe`.
+`$ARR` = `uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe`.
 
 #### When to run
 

@@ -8,7 +8,7 @@ Run via `uvx` without cloning the repository or creating a local virtual environ
 
 ```bash
 # Primary (from GitHub source)
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe <subcommand> [options]
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe <subcommand> [options]
 
 # When installed from PyPI
 uvx --from ctxaiscribe ctxscribe <subcommand> [options]
@@ -93,11 +93,11 @@ ctxscribe register [path] [--path PATH] [--id ID] [--name NAME] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe register . --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe register . --json
 ```
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe register --path ./demo-crm --id demo-crm --name "Demo CRM" --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe register --path ./demo-crm --id demo-crm --name "Demo CRM" --json
 ```
 
 **Response `data`:**
@@ -135,7 +135,7 @@ ctxscribe list-projects [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe list-projects --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe list-projects --json
 ```
 
 **Response `data`:**
@@ -177,7 +177,7 @@ ctxscribe list-modules [--project PROJECT_ID] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe list-modules --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe list-modules --json
 ```
 
 **Response `data`:**
@@ -228,7 +228,7 @@ ctxscribe classify --request TEXT [--project PROJECT_ID] [--module MODULE] [--ty
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe classify --request "Add birth-date column to the student list" --module students --type ui --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe classify --request "Add birth-date column to the student list" --module students --type ui --json
 ```
 
 **Response `data` (`status: "classified"`):**
@@ -316,7 +316,7 @@ Supported formats (evaluated after repeatable flags as JSON array, then `;`-sepa
 1. **Repeatable flags (Recommended — safest across PowerShell, CMD, and POSIX shells):**
 
    ```bash
-   uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe save \
+   uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe save \
      --module students \
      --title "Add birth-date column to student list" \
      --request "Add birth-date column to the student list and format it as dd/MM/yyyy" \
@@ -404,7 +404,7 @@ ctxscribe search --query QUERY [--project PROJECT_ID] [--limit LIMIT] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe search --query "birth-date" --limit 10 --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe search --query "birth-date" --limit 10 --json
 ```
 
 **Response `data`:**
@@ -453,7 +453,7 @@ ctxscribe scan [--project PROJECT_ID] [--max-depth N] [--max-entries N] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe scan --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe scan --json
 ```
 
 **Response `data`:**
@@ -526,7 +526,7 @@ ctxscribe add-modules [[--modules-file] PATH] [--project PROJECT_ID] [--dry-run]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe add-modules --modules-file new_modules.json --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe add-modules --modules-file new_modules.json --json
 ```
 
 **Response `data`:**
@@ -568,7 +568,7 @@ ctxscribe sync status [--project PROJECT_ID] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe sync status --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe sync status --json
 ```
 
 **Response `data`:**
@@ -617,7 +617,7 @@ ctxscribe sync context [--project PROJECT_ID] [--targets TARGETS] [--inline] [--
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe sync context --targets AGENTS.md,CLAUDE.md --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe sync context --targets AGENTS.md,CLAUDE.md --json
 ```
 
 **Response `data`:**
@@ -658,7 +658,7 @@ ctxscribe export [--project PROJECT_ID] [--bundle] [--output PATH] [--dry-run] [
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe export --bundle --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe export --bundle --json
 ```
 
 **Response `data`:**
@@ -703,7 +703,7 @@ ctxscribe plan (--module MODULE | --all) [--project PROJECT_ID] [--json]
 **Example (single module):**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe plan --module students --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe plan --module students --json
 ```
 
 **Response `data` (single module):**
@@ -727,7 +727,7 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe plan --mod
 **Example (all modules):**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe plan --all --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe plan --all --json
 ```
 
 **Response `data` (`--all`):**
@@ -800,7 +800,7 @@ ctxscribe governance init [--project PROJECT_ID] [--dry-run] [--force] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe governance init --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe governance init --json
 ```
 
 **Response `data`:**
@@ -934,7 +934,7 @@ ctxscribe index [--project PROJECT_ID] [--json]
 **Example:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe index --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe index --json
 ```
 
 **Response `data`:**
@@ -979,13 +979,13 @@ Local-first Universal Token Optimizer (UTO) subcommands for token estimation, sa
 **Examples:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token estimate README.md --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token optimize --text "INFO ok\nINFO ok\nERROR build failed" --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token search --query "StudentService" --workspace . --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token inventory --top 30 --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token audit --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token stats --days 30 --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe token doctor --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token estimate README.md --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token optimize --text "INFO ok\nINFO ok\nERROR build failed" --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token search --query "StudentService" --workspace . --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token inventory --top 30 --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token audit --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token stats --days 30 --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe token doctor --json
 ```
 
 **Response `data` (`ctxscribe token doctor`):**
@@ -1041,12 +1041,12 @@ Universal Agent Adapter (UTO v1.2 / v1.3) for detecting **Antigravity**, **Claud
 **Examples:**
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe adapter detect --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe adapter generate --uvx --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe adapter apply --agent claude-code --workspace . --uvx --dry-run --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe adapter apply --agent claude-code --workspace . --uvx --confirm --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe adapter rollback --agent claude-code --workspace . --confirm --json
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe adapter status --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe adapter detect --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe adapter generate --uvx --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe adapter apply --agent claude-code --workspace . --uvx --dry-run --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe adapter apply --agent claude-code --workspace . --uvx --confirm --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe adapter rollback --agent claude-code --workspace . --confirm --json
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe adapter status --json
 ```
 
 ---
@@ -1075,10 +1075,10 @@ ctxscribe analysis index [--project ID] [--json]
 
 ### 18. `ctxscribe upgrade`
 
-Run the full project upgrade pipeline in a single command (`npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y`, `uv tool install --force ...`, `ctxscribe governance sync`, and `ctxscribe sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`):
+Run the full project upgrade pipeline in a single command (`npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -y`, `uv tool install --force ...`, `ctxscribe governance sync`, and `ctxscribe sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`):
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe upgrade [--global-skills|-g] [--targets AGENTS.md,CLAUDE.md,GEMINI.md] [--source SPEC_OR_PATH] [--inline] [--skip-skills] [--skip-cli] [--skip-governance] [--skip-context] [--dry-run] [--project ID] [--json]
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe upgrade [--global-skills|-g] [--targets AGENTS.md,CLAUDE.md,GEMINI.md] [--source SPEC_OR_PATH] [--inline] [--skip-skills] [--skip-cli] [--skip-governance] [--skip-context] [--dry-run] [--project ID] [--json]
 ```
 
 - Auto-registers CWD if not yet in `projects.json` (unless `--dry-run`).

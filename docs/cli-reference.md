@@ -6,7 +6,7 @@ or after subcommands and JSON output is always enabled):
 - Success (`exit 0`): `{"success": true, "data": {...}, "error": null}`
 - Failure (`exit 1`): `{"success": false, "data": null, "error": {"code": "...", "message": "..."}}`
 
-Prefix commands below with `uvx --from git+https://github.com/phuongsky/ai-agent-router `
+Prefix commands below with `uvx --from git+https://github.com/phuongsky/ctxaiscribe `
 when running without a local install.
 
 | Command | Alias | Purpose | Example |

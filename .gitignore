@@ -6,3 +6,10 @@ __pycache__/
 .mypy_cache/
 .env
 *.log
+
+# build / coverage
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/

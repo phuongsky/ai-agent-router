@@ -9,7 +9,7 @@ AI Requirement Router includes a local-first **Universal Token Optimizer (UTO)**
 
 ## End-to-end commands
 
-Run the complete workflow from start to finish. Commands use the installed `ctxscribe`; without an install, prefix each with `uvx --from git+https://github.com/phuongsky/ai-agent-router` (for example `ctxscribe token doctor`).
+Run the complete workflow from start to finish. Commands use the installed `ctxscribe`; without an install, prefix each with `uvx --from git+https://github.com/phuongsky/ctxaiscribe` (for example `ctxscribe token doctor`).
 
 ```bash
 # ==============================================================================
@@ -44,7 +44,7 @@ ctxscribe token memory --project demo-crm --scope all --query "architecture" --j
 ctxscribe token stats --days 30 --json
 
 # 9. (Optional) Start the local MCP stdio server exposing all 5 uto_* and 8 arr_* tools
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe-mcp
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe-mcp
 
 # ==============================================================================
 # PHASE 3: Universal Agent Adapter — Multi-IDE MCP Setup (UTO v1.2 / v1.3)
@@ -111,7 +111,7 @@ also ships an MCP stdio server (`ctxscribe-mcp` / `uto-mcp` / `ctxscribe.server`
 Run directly via `uvx`:
 
 ```bash
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe-mcp
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe-mcp
 ```
 
 Or configure an MCP host using a local virtual environment:

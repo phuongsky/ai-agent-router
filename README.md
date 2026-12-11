@@ -16,10 +16,10 @@ Requirements: Python 3.11+ or [`uv`](https://docs.astral.sh/uv/getting-started/i
 
 ```bash
 # 1. Install the Skills for this project (add -g to install globally)
-npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y
+npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -y
 
 # 2. Verify ctxscribe without cloning
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe --help
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe --help
 
 # 3. Register the project (auto-scans codebase and suggests business modules)
 ctxscribe register . --json
@@ -29,10 +29,10 @@ ctxscribe save --module students --title "Add birth-date column" --type ui \
   --criteria "Column visible" --json
 
 # 5. Upgrade an existing project later in one command (skills + CLI + governance + context)
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe upgrade
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe upgrade
 ```
 
-> Prefix commands with `uvx --from git+https://github.com/phuongsky/ai-agent-router` if `ctxscribe` is not installed globally (the distribution is named `ctxaiscribe`, the command is `ctxscribe`; `arr` still works as a deprecated alias).  
+> Prefix commands with `uvx --from git+https://github.com/phuongsky/ctxaiscribe` if `ctxscribe` is not installed globally (the distribution is named `ctxaiscribe`, the command is `ctxscribe`; `arr` still works as a deprecated alias).  
 > Every CLI command prints one JSON envelope: `{"success": true, "data": {...}, "error": null}` (or `exit 1` with `error.code` and `error.message`).
 
 ## Core Commands

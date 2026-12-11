@@ -23,10 +23,10 @@ Prerequisites: [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (
 ### Option A: Use directly from GitHub (no clone needed)
 ```powershell
 # Install both Skills globally for Antigravity / Claude Code / Codex (~/.agents/skills/)
-npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -g -y
+npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -g -y
 
 # (Optional) Install the `ctxscribe` and `ctxscribe-mcp` commands globally
-uv tool install --force git+https://github.com/phuongsky/ai-agent-router
+uv tool install --force git+https://github.com/phuongsky/ctxaiscribe
 ```
 
 ### Option B: Install from your local checkout (before pushing to GitHub)
@@ -37,18 +37,18 @@ Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\arr-investigation\*"
 ```
 
 ### Option C: Update another existing project in ONE command
-*(After pushing updates to `phuongsky/ai-agent-router`)* open PowerShell in the target project root and run:
+*(After pushing updates to `phuongsky/ctxaiscribe`)* open PowerShell in the target project root and run:
 
 ```powershell
 # Runs: npx skills add ... -y -> uv tool install --force ... -> ctxscribe governance sync -> ctxscribe sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md
-uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe upgrade
+uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe upgrade
 ```
 - If `ctxscribe` is already on `PATH`: `ctxscribe upgrade` (preview first with `--dry-run`, add `-g` to install skills globally `~/.agents/skills/` instead of `.agents/skills/`).
 - If updating from your local clone before pushing: `ctxscribe upgrade --source "e:\Project\ai-requirement-router-ce"` (or pass `--skip-skills --skip-cli` to sync only Governance & context files).
 - **If the other project has not initialized Governance yet:** also run Section 3 (`ctxscribe governance init`, `ctxscribe governance pack add investigation`) or let `ctxscribe upgrade` auto-register an unregistered workspace.
 - **If using MCP in your IDE:** reload/restart the MCP server (or reopen the IDE window) afterwards to pick up all 13 tools (`8 arr_*` + `5 uto_*`).
 
-*(Without a global `ctxscribe` install, replace `ctxscribe` below with `uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe`.)*
+*(Without a global `ctxscribe` install, replace `ctxscribe` below with `uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe`.)*
 
 ---
 

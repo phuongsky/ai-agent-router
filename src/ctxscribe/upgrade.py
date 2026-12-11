@@ -11,7 +11,7 @@ from typing import Any
 from . import core, migrate
 from .governance import engine as gov_engine
 
-DEFAULT_REPO_SPEC = "phuongsky/ai-agent-router"
+DEFAULT_REPO_SPEC = "phuongsky/ctxaiscribe"
 DEFAULT_GIT_SOURCE = f"git+https://github.com/{DEFAULT_REPO_SPEC}"
 DEFAULT_SKILLS = ("requirement-router", "arr-investigation")
 DEFAULT_TARGETS = ("AGENTS.md", "CLAUDE.md", "GEMINI.md")

@@ -27,7 +27,7 @@ Extract three things from any `arr-investigation/ <prompt>`, `/arr-investigation
 
 ## 2. Bootstrap Project & `.investigation/` Automatically
 
-Prefer `ctxscribe` on `PATH`; otherwise use `uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe`. Always pass `--json` and inspect `data`.
+Prefer `ctxscribe` on `PATH`; otherwise use `uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe`. Always pass `--json` and inspect `data`.
 
 1. **Ensure project registration:** If `.ctxscribe/modules.json` is missing (or `ctxscribe list-modules --json` returns `PROJECT_UNRESOLVED`), run:
    ```bash
