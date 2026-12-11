@@ -12,7 +12,7 @@ Cross-cutting concerns (settings, auth plumbing, shared UI, logging) go into one
 
 ## Where to look (in priority order)
 
-1. **Existing docs**: `README`, `docs/`, `.requirement-router/requirements/`. Domain words already used by the team beat anything inferred.
+1. **Existing docs**: `README`, `docs/`, `.ctxscribe/requirements/`. Domain words already used by the team beat anything inferred.
 2. **Routes / entry points**: route files, controllers, API resources, page folders, menu definitions, sidebar config.
 3. **Domain models**: ORM models, entities, DB migrations, schema files. Table names are strong module signals.
 4. **Feature folders**: `src/features/*`, `src/modules/*`, `app/*`, Django apps, NestJS modules, Spring packages, Rails `app/models`, Laravel `app/Http/Controllers`, Next.js `app/` or `pages/` segments.
@@ -33,7 +33,7 @@ Use the evidence from several sources before creating a module. One folder with 
 |---|---|
 | `id` | Lowercase ASCII slug: `[a-z0-9]+(-[a-z0-9]+)*`, max 40 chars, unique. Use the English domain noun, plural when natural (`reports`, `orders`). |
 | `name` | Human-readable English title (`Reports`). Check spelling; do not copy typos from folder names. |
-| `file` | Relative POSIX path ending in `.md`, no `..`, not absolute. Follow the existing pattern in `list-modules`; default `.requirement-router/requirements/<id>/<id>-requirement.md`. |
+| `file` | Relative POSIX path ending in `.md`, no `..`, not absolute. Follow the existing pattern in `list-modules`; default `.ctxscribe/requirements/<id>/<id>-requirement.md`. |
 | `aliases` | 4–8 lowercase terms (see below). |
 
 ### Aliases
@@ -65,7 +65,7 @@ Mention any area you deliberately merged or skipped and why.
     {
       "id": "reports",
       "name": "Reports",
-      "file": ".requirement-router/requirements/reports/report-requirement.md",
+      "file": ".ctxscribe/requirements/reports/report-requirement.md",
       "aliases": ["report", "reports", "analytics", "statistics", "reporting"]
     }
   ]
@@ -86,14 +86,14 @@ Only `id`, `name`, `file`, `aliases`. Do not add other keys.
 
 ## Agent procedure (scan → modules.json)
 
-`$ARR` = `uvx --from git+https://github.com/phuongsky/ai-agent-router arr`.
+`$ARR` = `uvx --from git+https://github.com/phuongsky/ai-agent-router ctxscribe`.
 
 #### When to run
 
 Run discovery when **any** of these is true:
 
-- The project was just registered in Step 1 below (`arr register . --json` created a new `.requirement-router/modules.json`).
-- `arr list-modules --json` returns no modules, or only the fallback `general` module.
+- The project was just registered in Step 1 below (`ctxscribe register . --json` created a new `.ctxscribe/modules.json`).
+- `ctxscribe list-modules --json` returns no modules, or only the fallback `general` module.
 - The user explicitly asks to scan, discover, sync, refresh, or regenerate modules.
 - A request cannot be classified because no registered module fits (`needs_clarification` with no suitable `available_modules`). Offer discovery; do not run it silently.
 
@@ -101,7 +101,7 @@ Do **not** run discovery on every requirement capture.
 
 #### Procedure
 
-1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore`, never reads secret files, and automatically synthesizes draft modules into `.requirement-router/new_modules.json`:
+1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore`, never reads secret files, and automatically synthesizes draft modules into `.ctxscribe/new_modules.json`:
 
    ```bash
    $ARR scan --json
@@ -109,13 +109,13 @@ Do **not** run discovery on every requirement capture.
 
    If the command is unknown (older version) or fails, scan with your own file tools instead: project manifests (`package.json`, `pyproject.toml`, `composer.json`, `pom.xml`, `go.mod`, ...), top-level and `src/`/`app/` directories, routes/controllers/models/pages/features folders, and existing docs. Skip `.git`, `node_modules`, `vendor`, build outputs, caches, test fixtures, and any secret files (`.env*`, keys, credentials).
 
-2. **Group into business modules.** Follow [references/module-discovery.md](module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns. Review the modules generated in `.requirement-router/new_modules.json`.
+2. **Group into business modules.** Follow [references/module-discovery.md](module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns. Review the modules generated in `.ctxscribe/new_modules.json`.
 
-3. **Match the project's existing convention.** Read the current `list-modules` output. Reuse the same `file` path pattern as existing entries. If none exist, use `.requirement-router/requirements/<id>/<id>-requirement.md`.
+3. **Match the project's existing convention.** Read the current `list-modules` output. Reuse the same `file` path pattern as existing entries. If none exist, use `.ctxscribe/requirements/<id>/<id>-requirement.md`.
 
 4. **Propose, then confirm.** Show the user a compact table: `id`, `name`, `file`, `aliases`, and the evidence paths that justify each module (evidence is for the user only; never write it to `modules.json`). Ask for confirmation or edits in one message. Skip confirmation only if the user explicitly asked for fully automatic registration.
 
-5. **Write through the CLI, never by editing the file.** If edits were confirmed, write them to `.requirement-router/new_modules.json` (or use a temporary JSON file), then run:
+5. **Write through the CLI, never by editing the file.** If edits were confirmed, write them to `.ctxscribe/new_modules.json` (or use a temporary JSON file), then run:
 
    ```bash
    $ARR add-modules --json
@@ -125,7 +125,7 @@ Do **not** run discovery on every requirement capture.
 
    `add-modules` is append-only: it skips modules whose `id` already exists, rejects alias collisions and unsafe paths, and never changes or removes existing modules.
 
-6. **Verify and report.** Run `arr list-modules --json` and report which modules were added, skipped, or rejected (with the reason). Remind the user that existing modules were left untouched and that they can edit `.requirement-router/modules.json` manually at any time.
+6. **Verify and report.** Run `ctxscribe list-modules --json` and report which modules were added, skipped, or rejected (with the reason). Remind the user that existing modules were left untouched and that they can edit `.ctxscribe/modules.json` manually at any time.
 
 #### Refresh mode
 

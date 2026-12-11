@@ -4,7 +4,7 @@
       "command": "C:\\PATH\\TO\\PYTHON.EXE",
       "args": [
         "-m",
-        "requirement_router.server"
+        "ctxscribe.server"
       ]
     }
   }

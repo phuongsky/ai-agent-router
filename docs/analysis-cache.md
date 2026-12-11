@@ -15,13 +15,13 @@ find  ──► use_cached          answer from the saved TL;DR (no source readi
 ## Commands
 
 ```bash
-arr analysis find  --query "menu X display flow" --json
-arr analysis check --subject menu-x-display --json              # add --online to verify web links
-arr analysis save  --module menu --subject menu-x-display --title "Menu X display flow" \
+ctxscribe analysis find  --query "menu X display flow" --json
+ctxscribe analysis check --subject menu-x-display --json              # add --online to verify web links
+ctxscribe analysis save  --module menu --subject menu-x-display --title "Menu X display flow" \
   --source src/Menu/XController.cs --source docs/menu-x-spec.pdf --source https://wiki.example.com/menu-x \
   --body-file /tmp/body.md --json
-arr analysis list --json
-arr analysis index --json
+ctxscribe analysis list --json
+ctxscribe analysis index --json
 ```
 
 Saving with `--base-version N` fails with `VERSION_CONFLICT` if someone else saved in the meantime.
@@ -30,12 +30,12 @@ Saving with `--base-version N` fails with `VERSION_CONFLICT` if someone else sav
 
 | What | Where |
 |---|---|
-| Analysis | `.requirement-router/governance/.doc/modules/<module>/<subject>.md` |
+| Analysis | `.ctxscribe/analysis/<module>/<subject>.md` |
 | Source fingerprints | `<subject>.sources.json` next to it |
-| Index | `.requirement-router/governance/.doc/modules/_index.md` |
+| Index | `.ctxscribe/analysis/_index.md` |
 
 Sources are **referenced, never copied**: code and documents stay where they are, web links stay on the web.
-Commit `.requirement-router/governance/.doc/` so teammates share the analyses.
+Commit `.ctxscribe/analysis/` so teammates share the analyses.
 
 ## How freshness is decided
 

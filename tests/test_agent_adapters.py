@@ -15,7 +15,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from requirement_router import agent_adapters  # noqa: E402
+from ctxscribe import agent_adapters  # noqa: E402
 
 
 class AgentAdaptersTestCase(unittest.TestCase):
@@ -79,7 +79,7 @@ class AgentAdaptersTestCase(unittest.TestCase):
         )
         res1 = agent_adapters.merge_json_config(
             target,
-            {"command": "python", "args": ["-m", "requirement_router.server"]},
+            {"command": "python", "args": ["-m", "ctxscribe.server"]},
         )
         self.assertEqual(res1, "written")
         data = json.loads(target.read_text(encoding="utf-8"))
@@ -91,7 +91,7 @@ class AgentAdaptersTestCase(unittest.TestCase):
 
         res2 = agent_adapters.merge_json_config(
             target,
-            {"command": "python2", "args": ["-m", "requirement_router.server"]},
+            {"command": "python2", "args": ["-m", "ctxscribe.server"]},
             overwrite=True,
         )
         self.assertEqual(res2, "written")
@@ -150,14 +150,14 @@ class AgentAdaptersTestCase(unittest.TestCase):
             (self.generated_dir / "antigravity.mcp_config.json").read_text(encoding="utf-8"),
         )
         self.assertEqual(ant_json["mcpServers"]["uto"]["command"], str(py_bin))
-        self.assertEqual(ant_json["mcpServers"]["uto"]["args"], ["-m", "requirement_router.server"])
+        self.assertEqual(ant_json["mcpServers"]["uto"]["args"], ["-m", "ctxscribe.server"])
 
         codex_text = (self.generated_dir / "codex.config.toml").read_text(encoding="utf-8")
         parsed_toml = tomllib.loads(codex_text)
         self.assertEqual(parsed_toml["mcp_servers"]["uto"]["command"], str(py_bin))
         self.assertEqual(
             parsed_toml["mcp_servers"]["uto"]["args"],
-            ["-m", "requirement_router.server"],
+            ["-m", "ctxscribe.server"],
         )
 
     def test_build_artifacts_uvx_and_workspace_env(self) -> None:

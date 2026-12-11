@@ -12,7 +12,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from requirement_router import _paths, agent_adapters, token_optimizer  # noqa: E402
+from ctxscribe import _paths, agent_adapters, token_optimizer  # noqa: E402
 
 
 class PosixPathsTest(unittest.TestCase):
@@ -110,7 +110,7 @@ class RegistryLocationTest(unittest.TestCase):
         env.update(HOME=str(home), USERPROFILE=str(home))
         code = (
             f"import sys; sys.path.insert(0, {str(SRC_DIR)!r}); "
-            "from requirement_router import core; print(core.APP_HOME)"
+            "from ctxscribe import core; print(core.APP_HOME)"
         )
         out = subprocess.run(
             [sys.executable, "-c", code],

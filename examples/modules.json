@@ -4,7 +4,7 @@
     {
       "id": "students",
       "name": "Students",
-      "file": ".requirement-router/requirements/students/student-requirement.md",
+      "file": ".ctxscribe/requirements/students/student-requirement.md",
       "aliases": [
         "student",
         "students",
@@ -16,7 +16,7 @@
     {
       "id": "teachers",
       "name": "Teachers",
-      "file": ".requirement-router/requirements/teachers/teacher-requirement.md",
+      "file": ".ctxscribe/requirements/teachers/teacher-requirement.md",
       "aliases": [
         "teacher",
         "teachers",
@@ -28,7 +28,7 @@
     {
       "id": "reports",
       "name": "Reports",
-      "file": ".requirement-router/requirements/reports/report-requirement.md",
+      "file": ".ctxscribe/requirements/reports/report-requirement.md",
       "aliases": [
         "report",
         "reports",
@@ -40,7 +40,7 @@
     {
       "id": "general",
       "name": "General",
-      "file": ".requirement-router/requirements/general/general-requirement.md",
+      "file": ".ctxscribe/requirements/general/general-requirement.md",
       "aliases": [
         "system",
         "general",

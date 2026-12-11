@@ -17,7 +17,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from requirement_router import analysis, cli, core, token_optimizer  # noqa: E402
+from ctxscribe import analysis, cli, core, token_optimizer  # noqa: E402
 
 HAS_GIT = shutil.which("git") is not None
 BODY = "## TL;DR\nMenu X: XController.Show() loads items; XView renders them.\n\n## Details\nflow\n"
@@ -243,7 +243,7 @@ class AnalysisGitTests(AnalysisTestCase):
     def test_context_block_carries_the_rule(self) -> None:
         self.ok(["sync", "context"])
         text = (self.project / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("arr analysis find", text)
+        self.assertIn("ctxscribe analysis find", text)
         self.assertLess(len(text.encode("utf-8")), 2048)
 
     def test_list_and_index(self) -> None:

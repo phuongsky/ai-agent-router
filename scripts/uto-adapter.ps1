@@ -37,7 +37,7 @@ if ([string]::IsNullOrWhiteSpace($PrevPyPath)) {
 try {
     $ArgsList = @()
     $ArgsList += $PrefixArgs
-    $ArgsList += @('-m', 'requirement_router.agent_adapters', $Action)
+    $ArgsList += @('-m', 'ctxscribe.agent_adapters', $Action)
     if ($Workspace) { $ArgsList += @('--workspace', $Workspace) }
     if ($Output) { $ArgsList += @('--output', $Output) }
     if ($Agent) { foreach ($a in $Agent) { $ArgsList += @('--agent', $a) } }

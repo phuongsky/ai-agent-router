@@ -13,7 +13,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from requirement_router import _fsutil, core, secret_filter, token_optimizer  # noqa: E402
+from ctxscribe import _fsutil, core, secret_filter, token_optimizer  # noqa: E402
 
 
 def _save_worker(app_home: str, project: str, i: int, gate: object) -> None:
@@ -45,7 +45,7 @@ class ConcurrencyTest(unittest.TestCase):
             for proc in procs:
                 proc.join(60)
                 self.assertEqual(proc.exitcode, 0)
-            text = (proj / ".requirement-router/requirements/students/student-requirement.md"
+            text = (proj / ".ctxscribe/requirements/students/student-requirement.md"
                     ).read_text(encoding="utf-8")
             self.assertEqual(text.count("## REQ-STU-"), n)
             ids = [ln for ln in text.splitlines() if ln.startswith("## REQ-")]
@@ -127,14 +127,14 @@ class GitignoreTest(unittest.TestCase):
             root = Path(tmp)
             self.assertTrue(core.ensure_gitignore_entry(root))
             content = (root / ".gitignore").read_text()
-            self.assertNotIn(".requirement-router/\n", content)
+            self.assertNotIn(".ctxscribe/\n", content)
             self.assertIn("*.arr-tmp", content)
             self.assertFalse(core.ensure_gitignore_entry(root))
 
     def test_respects_existing_private_choice(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / ".gitignore").write_text(".requirement-router/\n")
+            (root / ".gitignore").write_text(".ctxscribe/\n")
             self.assertFalse(core.ensure_gitignore_entry(root))
 
 

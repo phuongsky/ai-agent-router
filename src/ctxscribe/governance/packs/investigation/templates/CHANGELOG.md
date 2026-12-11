@@ -1,0 +1,7 @@
+# Changelog — Investigation Pack
+
+## {{pack_version}}
+- Initial structured investigation pack for `{{project_id}}`.
+- Added 5 core capabilities (`explore`, `inquiry`, `sleuth`, `probe`, `research`).
+- Added automated per-module domain scaffolding from `.ctxscribe/modules.json`.
+- Added Python validation (`ctxscribe governance validate --pack investigation`).

@@ -1,6 +1,6 @@
 # Universal Token Optimizer (UTO) Reference
 
-Local-first, Windows-native token optimization engine integrated directly into `arr` CLI (`arr token` / `arr uto`) and `arr-mcp` / `uto-mcp`.
+Local-first, Windows-native token optimization engine integrated directly into `ctxscribe` CLI (`ctxscribe token` / `ctxscribe uto`) and `ctxscribe-mcp` / `uto-mcp`.
 
 - **Zero external LLM / proxy / gateway calls**: all operations run locally with Python standard library.
 - **Fail-safe protection**: never truncates or alters protected Business Rules, `.resx` files, `AGENTS.md`, or requirements; never strips errors, SQL exceptions, stack traces, or test assertions.
@@ -9,7 +9,7 @@ Local-first, Windows-native token optimization engine integrated directly into `
 
 ## 1. Five MCP Tools (v1.1)
 
-Exposed on `arr-mcp` and `uto-mcp` (`python -m requirement_router.server`):
+Exposed on `ctxscribe-mcp` and `uto-mcp` (`python -m ctxscribe.server`):
 
 | Tool | Inputs | Behavior |
 | --- | --- | --- |
@@ -21,18 +21,18 @@ Exposed on `arr-mcp` and `uto-mcp` (`python -m requirement_router.server`):
 
 ---
 
-## 2. CLI Subcommands (`arr token` / `arr uto`)
+## 2. CLI Subcommands (`ctxscribe token` / `ctxscribe uto`)
 
-All commands emit the standard `arr` JSON envelope:
+All commands emit the standard `ctxscribe` JSON envelope:
 
-- `arr token estimate (--text TEXT | --file PATH | FILE) [--json]`
-- `arr token optimize (--text TEXT | --file PATH | FILE) [--project LABEL] [--json]`
-- `arr token search --query QUERY [--workspace PATH] [--project ID] [--max-results N] [--max-chars N] [--glob PATTERN ...] [--json]`
-- `arr token memory [--project LABEL] [--scope project|session|all] [--query FILTER] [--limit N] [--json]`
-- `arr token stats [--days N] [--project LABEL] [--json]`
-- `arr token inventory [--workspace PATH] [--project ID] [--top N] [--glob PATTERN ...] [--json]`
-- `arr token audit [--workspace PATH] [--project ID] [--json]`
-- `arr token doctor [--workspace PATH] [--json]`
+- `ctxscribe token estimate (--text TEXT | --file PATH | FILE) [--json]`
+- `ctxscribe token optimize (--text TEXT | --file PATH | FILE) [--project LABEL] [--json]`
+- `ctxscribe token search --query QUERY [--workspace PATH] [--project ID] [--max-results N] [--max-chars N] [--glob PATTERN ...] [--json]`
+- `ctxscribe token memory [--project LABEL] [--scope project|session|all] [--query FILTER] [--limit N] [--json]`
+- `ctxscribe token stats [--days N] [--project LABEL] [--json]`
+- `ctxscribe token inventory [--workspace PATH] [--project ID] [--top N] [--glob PATTERN ...] [--json]`
+- `ctxscribe token audit [--workspace PATH] [--project ID] [--json]`
+- `ctxscribe token doctor [--workspace PATH] [--json]`
 
 ---
 
@@ -51,7 +51,7 @@ All commands emit the standard `arr` JSON envelope:
    - `agent-instructions`: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
    - `localization`: `*.resx`
    - `business-rules`: `**/business-rules/**`, `rule.yaml`, `rule.md`, `GOVERNANCE.md`, `RULE-INDEX.md`, `RULE-CHANGE-POLICY.md`, `RULE-PRIORITY.md`, `*rulebook*`
-   - `requirements`: `*-requirement.md`, `*-requirement-analysis-plan.md`, `_index.md`, `_routing-rules.md`, `.requirement-router/modules.json`
+   - `requirements`: `*-requirement.md`, `*-requirement-analysis-plan.md`, `_index.md`, `_routing-rules.md`, `.ctxscribe/modules.json`
 2. **Secret Exclusion**: `.env*`, `secrets.json`, `credentials.json`, `id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.pfx`, `*.p12` are skipped from search/estimate/inventory and only reported by path in `audit`.
 3. **Critical Evidence Preservation**: `optimize` retains errors, warnings, `FAIL`, Python `Traceback`, C# `at ...(...)` / `--- End of stack trace`, SQL exceptions (`SqlException`, `ORA-*`, `Msg ..., Level ...`, `deadlock`), and `Expected:`/`Actual:` assertions. If validation fails, it returns the unmodified input.
 
@@ -59,7 +59,7 @@ All commands emit the standard `arr` JSON envelope:
 
 ## 5. Optional Open-Source Companions
 
-`arr token doctor` also detects complementary local CLI tools if installed on `PATH`:
+`ctxscribe token doctor` also detects complementary local CLI tools if installed on `PATH`:
 - **`rtk`** (`rtk-ai/rtk`): Windows-native Rust CLI wrapper for compressing noisy git/test/build terminal output.
 - **`repomix`** (`yamadashy/repomix`): Scope-filtered repository bundler with token estimation.
 - **`TokenEconomizer`** (`microsoft/TokenEconomizer`): Micro-skills & loop-guard research companion.
@@ -68,7 +68,7 @@ All commands emit the standard `arr` JSON envelope:
 
 ## 6. Universal Agent Adapter (UTO v1.2 / v1.3)
 
-Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates isolated MCP config artifacts, simulates or merges configs without overwriting existing servers, and rolls back only UTO-managed entries (`arr adapter` / `uto-adapter` / `scripts/uto-adapter.ps1`):
+Automatically detects **Antigravity**, **Claude Code**, and **Codex**, generates isolated MCP config artifacts, simulates or merges configs without overwriting existing servers, and rolls back only UTO-managed entries (`ctxscribe adapter` / `uto-adapter` / `scripts/uto-adapter.ps1`):
 
 | Action | Behavior | Safety Rules |
 | --- | --- | --- |

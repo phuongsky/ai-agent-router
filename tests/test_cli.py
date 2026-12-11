@@ -15,7 +15,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from requirement_router import cli, core  # noqa: E402
+from ctxscribe import cli, core  # noqa: E402
 
 
 class CliTestCase(unittest.TestCase):
@@ -144,8 +144,8 @@ class CliTestCase(unittest.TestCase):
         self.assertIn("bookings", module_ids)
         self.assertIn("rooms", module_ids)
 
-        # Verify new_modules.json exists inside .requirement-router
-        self.assertTrue((hotel_dir / ".requirement-router" / "new_modules.json").is_file())
+        # Verify new_modules.json exists inside .ctxscribe
+        self.assertTrue((hotel_dir / ".ctxscribe" / "new_modules.json").is_file())
 
     def test_list_projects_and_alias(self) -> None:
         self.run_cli(["register", "."], cwd=self.project_dir)
@@ -370,7 +370,7 @@ class CliTestCase(unittest.TestCase):
             self.assertEqual(payload["error"]["code"], "PROJECT_UNRESOLVED")
 
         # Unsafe path -> UNSAFE_PATH
-        modules_path = self.project_dir / ".requirement-router" / "modules.json"
+        modules_path = self.project_dir / ".ctxscribe" / "modules.json"
         modules_data = json.loads(modules_path.read_text(encoding="utf-8"))
         modules_data["modules"][0]["file"] = "../../outside.md"
         modules_path.write_text(json.dumps(modules_data), encoding="utf-8")
@@ -461,7 +461,7 @@ class CliTestCase(unittest.TestCase):
             {
                 "id": "payments",
                 "name": "Payments Module",
-                "file": ".requirement-router/requirements/payments/payments-requirement.md",
+                "file": ".ctxscribe/requirements/payments/payments-requirement.md",
                 "aliases": ["billing", "checkout"],
             }
         ]
@@ -504,7 +504,7 @@ class CliTestCase(unittest.TestCase):
             {
                 "id": "inventory",
                 "name": "Inventory",
-                "file": ".requirement-router/requirements/inventory/inventory-requirement.md",
+                "file": ".ctxscribe/requirements/inventory/inventory-requirement.md",
                 "aliases": ["stock", "warehouse"],
             }
         ]
@@ -521,7 +521,7 @@ class CliTestCase(unittest.TestCase):
             {
                 "id": "new-billing",
                 "name": "New Billing",
-                "file": ".requirement-router/requirements/new-billing/requirement.md",
+                "file": ".ctxscribe/requirements/new-billing/requirement.md",
                 "aliases": ["billing"],  # conflicts with payments
             }
         ]
@@ -535,19 +535,19 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(len(payload["data"]["rejected"]), 1)
         self.assertEqual(payload["data"]["rejected"][0]["code"], "ALIAS_CONFLICT")
 
-        # When new_modules.json is missing, error message points to .requirement-router/new_modules.json
+        # When new_modules.json is missing, error message points to .ctxscribe/new_modules.json
         rc, payload, _ = self.run_cli(
             ["add-modules", "--project", "demo-crm", "--modules-file", "missing_modules.json"]
         )
         self.assertEqual(rc, 1)
         self.assertFalse(payload["success"])
-        expected_missing = str(self.project_dir / ".requirement-router" / "missing_modules.json")
+        expected_missing = str(self.project_dir / ".ctxscribe" / "missing_modules.json")
         self.assertIn(expected_missing, payload["error"]["message"])
 
-        # Auto-discovery of new_modules.json inside .requirement-router
-        auto_file = self.project_dir / ".requirement-router" / "new_modules.json"
+        # Auto-discovery of new_modules.json inside .ctxscribe
+        auto_file = self.project_dir / ".ctxscribe" / "new_modules.json"
         auto_file.write_text(
-            json.dumps([{"id": "bookings", "name": "Bookings", "file": ".requirement-router/requirements/bookings/b.md", "aliases": ["bookings"]}]),
+            json.dumps([{"id": "bookings", "name": "Bookings", "file": ".ctxscribe/requirements/bookings/b.md", "aliases": ["bookings"]}]),
             encoding="utf-8",
         )
         rc, payload, _ = self.run_cli(
@@ -590,7 +590,7 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertTrue(payload["success"])
         self.assertFalse(payload["data"]["dry_run"])
-        self.assertTrue((self.project_dir / ".requirement-router" / "export" / "requirements-bundle.md").is_file())
+        self.assertTrue((self.project_dir / ".ctxscribe" / "export" / "requirements-bundle.md").is_file())
 
     def test_plan_cli(self) -> None:
         self.run_cli(["register", "."], cwd=self.project_dir)
@@ -609,7 +609,7 @@ class CliTestCase(unittest.TestCase):
             cwd=self.project_dir,
         )
 
-        # arr plan --module students
+        # ctxscribe plan --module students
         rc1, payload1, _ = self.run_cli(["plan", "--module", "students"], cwd=self.project_dir)
         self.assertEqual(rc1, 0)
         self.assertTrue(payload1["success"])
@@ -617,12 +617,12 @@ class CliTestCase(unittest.TestCase):
         plan_file = Path(payload1["data"]["file"])
         self.assertTrue(plan_file.is_file())
         # Both the requirement listing file AND the analysis plan must exist
-        req_file = self.project_dir / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        req_file = self.project_dir / ".ctxscribe" / "requirements" / "students" / "student-requirement.md"
         self.assertTrue(req_file.is_file(), "Requirement listing file must exist alongside the analysis plan")
         self.assertIn("requirement_file", payload1["data"])
         self.assertEqual(Path(payload1["data"]["requirement_file"]).name, "student-requirement.md")
 
-        # arr plan --all
+        # ctxscribe plan --all
         rc2, payload2, _ = self.run_cli(["plan", "--all"], cwd=self.project_dir)
         self.assertEqual(rc2, 0)
         self.assertTrue(payload2["success"])
@@ -636,25 +636,25 @@ class CliTestCase(unittest.TestCase):
         self.assertEqual(rc_reg, 0)
         self.assertIn("governance_hint", payload_reg["data"])
 
-        # arr governance init
+        # ctxscribe governance init
         rc1, payload1, _ = self.run_cli(["governance", "init"], cwd=self.project_dir)
         self.assertEqual(rc1, 0)
         self.assertTrue(payload1["success"])
         self.assertEqual(payload1["data"]["status"], "initialized")
-        gov_dir = self.project_dir / ".requirement-router" / "governance"
-        self.assertTrue((gov_dir / ".sleuth").is_dir())
-        self.assertTrue((gov_dir / ".doc").is_dir())
-        self.assertTrue((gov_dir / ".dbs").is_dir())
-        self.assertTrue((gov_dir / "business-rules" / "rules" / "students").is_dir())
+        gov_dir = self.project_dir / ".ctxscribe" / "governance"
+        for stub in (".sleuth", ".doc", ".dbs", "scripts"):
+            self.assertFalse((gov_dir / stub).exists(), stub)
+        self.assertTrue((gov_dir / "business-rules" / "rules" / "core").is_dir())
+        self.assertFalse((gov_dir / "business-rules" / "rules" / "students").exists())
 
-        # arr governance status
+        # ctxscribe governance status
         rc2, payload2, _ = self.run_cli(["governance", "status"], cwd=self.project_dir)
         self.assertEqual(rc2, 0)
         self.assertTrue(payload2["success"])
         self.assertTrue(payload2["data"]["initialized"])
         self.assertTrue(any(p["id"] == "_base" for p in payload2["data"]["packs"]))
 
-        # arr governance pack list
+        # ctxscribe governance pack list
         rc3, payload3, _ = self.run_cli(["governance", "pack", "list"], cwd=self.project_dir)
         self.assertEqual(rc3, 0)
         self.assertTrue(payload3["success"])
@@ -662,12 +662,12 @@ class CliTestCase(unittest.TestCase):
 
     def test_index_cli(self) -> None:
         self.run_cli(["register", "."], cwd=self.project_dir)
-        # 1. Calling arr index generates both meta files
+        # 1. Calling ctxscribe index generates both meta files
         rc1, payload1, _ = self.run_cli(["index"], cwd=self.project_dir)
         self.assertEqual(rc1, 0)
         self.assertTrue(payload1["success"])
         self.assertEqual(payload1["data"]["status"], "generated")
-        req_dir = self.project_dir / ".requirement-router" / "requirements"
+        req_dir = self.project_dir / ".ctxscribe" / "requirements"
         self.assertTrue((req_dir / "_index.md").is_file())
         self.assertTrue((req_dir / "_routing-rules.md").is_file())
 
@@ -857,7 +857,7 @@ class CliTestCase(unittest.TestCase):
         existing_pp = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = f"{SRC_DIR}{os.pathsep}{existing_pp}" if existing_pp else str(SRC_DIR)
 
-        for module_name in ("requirement_router", "requirement_router.cli"):
+        for module_name in ("ctxscribe", "ctxscribe.cli"):
             fail_proc = subprocess.run(
                 [sys.executable, "-m", module_name, "unknown-cmd"],
                 capture_output=True,

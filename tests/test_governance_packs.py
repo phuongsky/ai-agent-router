@@ -14,8 +14,8 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from requirement_router import cli, core  # noqa: E402
-from requirement_router.governance import engine  # noqa: E402
+from ctxscribe import cli, core  # noqa: E402
+from ctxscribe.governance import engine  # noqa: E402
 
 
 class GovernancePacksTestCase(unittest.TestCase):
@@ -53,7 +53,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         return rc, payload, stderr.getvalue()
 
     def test_init_dry_run_and_idempotency(self) -> None:
-        gov_dir = self.project_dir / ".requirement-router" / "governance"
+        gov_dir = self.project_dir / ".ctxscribe" / "governance"
 
         rc_dry, dry_p, _ = self.run_cli(
             ["governance", "init", "--dry-run"], cwd=self.project_dir,
@@ -72,7 +72,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertTrue((gov_dir / "governance.json").is_file())
         self.assertTrue((gov_dir / ".ai" / "common" / "GUARDRAILS.md").is_file())
         self.assertFalse((gov_dir / ".investigation").exists())
-        self.assertIn(".investigation/", (gov_dir / ".sleuth" / "README.md").read_text("utf-8"))
+        self.assertFalse((gov_dir / ".sleuth").exists())
 
         # Second init is completely idempotent
         rc2, p2, _ = self.run_cli(["governance", "init"], cwd=self.project_dir)
@@ -96,12 +96,12 @@ class GovernancePacksTestCase(unittest.TestCase):
         )
         self.assertEqual(rc_dry, 0)
         self.assertTrue(dry_p["data"]["dry_run"])
-        inv_dir = self.project_dir / ".requirement-router" / "governance" / ".investigation"
+        inv_dir = self.project_dir / ".ctxscribe" / "governance" / ".investigation"
         self.assertFalse(inv_dir.exists())
 
         # Real pack add creates .investigation and one domain per module (including general)
         rc_add, add_p, _ = self.run_cli(
-            ["governance", "pack", "add", "investigation"], cwd=self.project_dir,
+            ["governance", "pack", "add", "investigation", "--all-modules"], cwd=self.project_dir,
         )
         self.assertEqual(rc_add, 0)
         self.assertTrue(add_p["success"])
@@ -150,20 +150,23 @@ class GovernancePacksTestCase(unittest.TestCase):
 
     def test_seed_modification_protection_and_force_overwrite(self) -> None:
         self.run_cli(["governance", "init"], cwd=self.project_dir)
-        self.run_cli(["governance", "pack", "add", "investigation"], cwd=self.project_dir)
+        self.run_cli(
+            ["governance", "pack", "add", "investigation", "--all-modules"], cwd=self.project_dir,
+        )
 
         ctx_file = (
-            self.project_dir / ".requirement-router" / "governance"
+            self.project_dir / ".ctxscribe" / "governance"
             / ".investigation" / "domains" / "students" / "context.md"
         )
         ctx_file.write_text("# Custom Student Context\nUser notes preserved.\n", encoding="utf-8")
 
         rc_readd, readd_p, _ = self.run_cli(
-            ["governance", "pack", "add", "investigation"], cwd=self.project_dir,
+            ["governance", "pack", "add", "investigation", "--all-modules"],
+            cwd=self.project_dir,
         )
         self.assertEqual(rc_readd, 0)
         self.assertIn(
-            ".requirement-router/governance/.investigation/domains/students/context.md",
+            ".ctxscribe/governance/.investigation/domains/students/context.md",
             readd_p["data"]["skipped_modified"],
         )
         self.assertIn("User notes preserved.", ctx_file.read_text(encoding="utf-8"))
@@ -174,21 +177,24 @@ class GovernancePacksTestCase(unittest.TestCase):
 
         # Explicit --force overwrites the modified seed file
         rc_force, force_p, _ = self.run_cli(
-            ["governance", "pack", "add", "investigation", "--force"], cwd=self.project_dir,
+            ["governance", "pack", "add", "investigation", "--force", "--all-modules"],
+            cwd=self.project_dir,
         )
         self.assertEqual(rc_force, 0)
         self.assertIn(
-            ".requirement-router/governance/.investigation/domains/students/context.md",
+            ".ctxscribe/governance/.investigation/domains/students/context.md",
             force_p["data"]["updated"],
         )
         self.assertNotIn("User notes preserved.", ctx_file.read_text(encoding="utf-8"))
 
     def test_sync_adds_new_module_domain_and_updates_root_agents(self) -> None:
         self.run_cli(["governance", "init"], cwd=self.project_dir)
-        self.run_cli(["governance", "pack", "add", "investigation"], cwd=self.project_dir)
+        self.run_cli(
+            ["governance", "pack", "add", "investigation", "--all-modules"], cwd=self.project_dir,
+        )
 
         ctx_file = (
-            self.project_dir / ".requirement-router" / "governance"
+            self.project_dir / ".ctxscribe" / "governance"
             / ".investigation" / "domains" / "students" / "context.md"
         )
         ctx_file.write_text("# Student Custom\nKeep me.\n", encoding="utf-8")
@@ -199,31 +205,34 @@ class GovernancePacksTestCase(unittest.TestCase):
                 {
                     "id": "branches",
                     "name": "Branches",
-                    "file": ".requirement-router/requirements/branches/branches-requirement.md",
+                    "file": ".ctxscribe/requirements/branches/branches-requirement.md",
                     "aliases": ["branch", "branches", "campus"],
                 }
             ],
         )
 
         # Dry-run sync leaves branches domain uncreated
-        rc_dry, _, _ = self.run_cli(["governance", "sync", "--dry-run"], cwd=self.project_dir)
+        rc_dry, _, _ = self.run_cli(
+            ["governance", "sync", "--dry-run", "--all-modules"], cwd=self.project_dir,
+        )
         self.assertEqual(rc_dry, 0)
-        inv_dir = self.project_dir / ".requirement-router" / "governance" / ".investigation"
+        inv_dir = self.project_dir / ".ctxscribe" / "governance" / ".investigation"
         self.assertFalse((inv_dir / "domains" / "branches").exists())
 
         # Real sync creates branches domain, preserves custom file, and updates root AGENTS.md
-        rc_sync, sync_p, _ = self.run_cli(["governance", "sync"], cwd=self.project_dir)
+        rc_sync, sync_p, _ = self.run_cli(
+            ["governance", "sync", "--all-modules"], cwd=self.project_dir,
+        )
         self.assertEqual(rc_sync, 0)
         self.assertTrue((inv_dir / "domains" / "branches" / "context.md").is_file())
         self.assertIn("Keep me.", ctx_file.read_text(encoding="utf-8"))
 
-        modules_md = (inv_dir / "domains" / "_modules.md").read_text(encoding="utf-8")
-        self.assertIn("`branches`", modules_md)
+        self.assertFalse((inv_dir / "domains" / "_modules.md").exists())
         manifest = json.loads((inv_dir / "manifest.json").read_text(encoding="utf-8"))
         self.assertIn("branches", manifest["domains"])
 
         gov_readme = (
-            self.project_dir / ".requirement-router" / "governance" / "README.md"
+            self.project_dir / ".ctxscribe" / "governance" / "README.md"
         ).read_text(encoding="utf-8")
         self.assertIn("<!-- arr-gov:begin packs -->", gov_readme)
         self.assertNotIn("<!-- arr:begin", gov_readme)
@@ -231,15 +240,17 @@ class GovernancePacksTestCase(unittest.TestCase):
 
         agents_md = (self.project_dir / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("<!-- arr:begin v1 -->", agents_md)
-        self.assertIn(".requirement-router/governance/AGENTS.md", agents_md)
+        self.assertIn(".ctxscribe/governance/AGENTS.md", agents_md)
         self.assertIn("`investigation`", agents_md)
         self.assertIn("arr-investigation/", agents_md)
         self.assertLessEqual(sync_p["data"]["context_sync"]["block_bytes"], 2048)
 
     def test_validate_catches_errors_and_warnings(self) -> None:
         self.run_cli(["governance", "init"], cwd=self.project_dir)
-        self.run_cli(["governance", "pack", "add", "investigation"], cwd=self.project_dir)
-        inv_dir = self.project_dir / ".requirement-router" / "governance" / ".investigation"
+        self.run_cli(
+            ["governance", "pack", "add", "investigation", "--all-modules"], cwd=self.project_dir,
+        )
+        inv_dir = self.project_dir / ".ctxscribe" / "governance" / ".investigation"
 
         # Break workflow references + add broken relative link + traversal link
         bad_wf = inv_dir / "workflows" / "broken.md"
@@ -274,14 +285,15 @@ class GovernancePacksTestCase(unittest.TestCase):
                 {
                     "id": "audits",
                     "name": "Audits",
-                    "file": ".requirement-router/requirements/audits/audits-requirement.md",
+                    "file": ".ctxscribe/requirements/audits/audits-requirement.md",
                     "aliases": ["audit"],
                 }
             ],
         )
 
         rc_val, val_p, _ = self.run_cli(
-            ["governance", "validate", "--pack", "investigation"], cwd=self.project_dir,
+            ["governance", "validate", "--pack", "investigation", "--all-modules"],
+            cwd=self.project_dir,
         )
         self.assertEqual(rc_val, 0)
         self.assertFalse(val_p["data"]["ok"])
