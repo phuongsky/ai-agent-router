@@ -11,7 +11,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ctxscribe import core  # noqa: E402
+from ctxscribe import core
 
 
 class CoreTestCase(unittest.TestCase):
@@ -54,15 +54,15 @@ class CoreTestCase(unittest.TestCase):
         self.assertEqual(unknown["status"], "needs_clarification")
 
     def test_save_and_duplicate(self) -> None:
-        kwargs = dict(
-            project_id="demo-crm",
-            request_text="Student roster: add date of birth column",
-            ai_module="students",
-            title="Add date of birth column",
-            description="Display date of birth in student roster.",
-            ai_type="ui",
-            acceptance_criteria=["Display date of birth", "Format dd/MM/yyyy"],
-        )
+        kwargs = {
+            "project_id": "demo-crm",
+            "request_text": "Student roster: add date of birth column",
+            "ai_module": "students",
+            "title": "Add date of birth column",
+            "description": "Display date of birth in student roster.",
+            "ai_type": "ui",
+            "acceptance_criteria": ["Display date of birth", "Format dd/MM/yyyy"],
+        }
         first = core.save_requirement(**kwargs)
         second = core.save_requirement(**kwargs)
         self.assertEqual(first["status"], "saved")

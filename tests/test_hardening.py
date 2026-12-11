@@ -13,7 +13,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ctxscribe import _fsutil, core, secret_filter, token_optimizer  # noqa: E402
+from ctxscribe import _fsutil, core, secret_filter, token_optimizer
 
 
 def _save_worker(app_home: str, project: str, i: int, gate: object) -> None:

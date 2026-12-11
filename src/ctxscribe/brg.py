@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +66,7 @@ def init_governance(
         for d in dirs_to_create:
             d.mkdir(parents=True, exist_ok=True)
 
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
 
     files_map: dict[Path, str] = {
         gov_dir / "README.md": _build_top_governance_readme(project_id),
@@ -190,7 +190,7 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
                     "protection": protection_m.group(1).strip() if protection_m else "STRICT",
                     "file": rel_f,
                 })
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 - skip unreadable/invalid rule files
                 continue
 
     existing_mod_dirs = [

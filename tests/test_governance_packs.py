@@ -14,8 +14,8 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ctxscribe import cli, core  # noqa: E402
-from ctxscribe.governance import engine  # noqa: E402
+from ctxscribe import cli, core
+from ctxscribe.governance import engine
 
 
 class GovernancePacksTestCase(unittest.TestCase):

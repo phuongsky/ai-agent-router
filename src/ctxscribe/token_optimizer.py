@@ -184,7 +184,7 @@ def _registered_project_roots() -> list[Path]:
         from . import core
         return [Path(proj["root"]).resolve() for proj in core.load_registry()["projects"]
                 if proj.get("root")]
-    except Exception:  # registry unreadable: fall back to cwd only
+    except Exception:  # registry unreadable: fall back to cwd only  # noqa: BLE001
         return []
 
 
@@ -214,10 +214,15 @@ def classify_protected_file(rel_posix: str) -> str | None:
     ):
         return "business-rules"
     if (
-        norm.endswith("-requirement.md")
-        or norm.endswith("-requirement-analysis-plan.md")
+        norm.endswith(
+            (
+                "-requirement.md",
+                "-requirement-analysis-plan.md",
+                ".ctxscribe/modules.json",
+                ".requirement-router/modules.json",
+            )
+        )
         or filename in _PROTECTED_REQ_META_FILES
-        or norm.endswith((".ctxscribe/modules.json", ".requirement-router/modules.json"))
     ):
         return "requirements"
     return None
@@ -613,11 +618,11 @@ def audit_workspace(workspace: str) -> dict[str, Any]:
         "oversized_files_count": len(oversized_files),
         "oversized_files": oversized_files,
         "safety_rules": [
-            "Protected files (business rules, .resx, AGENTS.md, requirements) "
-            "are never truncated or deleted.",
+            ("Protected files (business rules, .resx, AGENTS.md, requirements) "
+            "are never truncated or deleted."),
             "Secret files are skipped from search, estimate, and memory.",
-            "Output optimizer preserves errors, SQL exceptions, stack traces, "
-            "and test assertions.",
+            ("Output optimizer preserves errors, SQL exceptions, stack traces, "
+            "and test assertions."),
             "No external API calls or proxy traffic.",
         ],
     }

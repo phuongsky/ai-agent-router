@@ -97,11 +97,7 @@ _MANIFEST_KINDS: dict[str, str] = {
 
 def _pluralize_slug(slug: str) -> str:
     if (
-        slug.endswith("s")
-        or slug.endswith("x")
-        or slug.endswith("z")
-        or slug.endswith("ch")
-        or slug.endswith("sh")
+        slug.endswith(("s", "x", "z", "ch", "sh"))
     ):
         return slug if slug.endswith("s") else f"{slug}es"
     if slug.endswith("y") and len(slug) > 1 and slug[-2] not in "aeiou":
@@ -317,19 +313,15 @@ def scan_project(
                 or "entities" in parts_lower
                 or "entity" in parts_lower
                 or "model" in lower_file
-                or lower_file.endswith(".entity.ts")
-                or lower_file.endswith(".entity.js")
+                or lower_file.endswith((".entity.ts", ".entity.js"))
             ):
                 model_files.append(rel_file)
 
             if (
                 "routes" in parts_lower
                 or "route" in parts_lower
-                or lower_file.endswith("route.ts")
-                or lower_file.endswith("route.js")
-                or lower_file == "web.php"
-                or lower_file == "api.php"
-                or lower_file == "urls.py"
+                or lower_file.endswith(("route.ts", "route.js"))
+                or lower_file in {"web.php", "api.php", "urls.py"}
             ):
                 route_files.append(rel_file)
 

@@ -13,7 +13,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ctxscribe import token_optimizer  # noqa: E402
+from ctxscribe import token_optimizer
 
 
 class TokenOptimizerTestCase(unittest.TestCase):
@@ -66,7 +66,7 @@ class TokenOptimizerTestCase(unittest.TestCase):
             token_optimizer.estimate_input(file_path=str(huge_file))
 
     def test_optimize_output_preserves_critical_sql_and_stacks(self) -> None:
-        source = "\n".join([
+        source_lines = [
             "Compiling...",
             "50% built",
             "[ 75% ] linking",
@@ -87,7 +87,8 @@ class TokenOptimizerTestCase(unittest.TestCase):
             '  File "app.py", line 42, in run',
             "   at StudentService.AssignStudent(Int32 id)",
             "   --- End of stack trace from previous location ---",
-        ])
+        ]
+        source = "\n".join(source_lines)
         result, metrics = token_optimizer.optimize_output(source, "crm-app")
         lines = result.splitlines()
         self.assertEqual(lines.count("INFO ready"), 1)

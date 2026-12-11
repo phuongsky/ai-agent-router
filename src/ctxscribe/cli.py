@@ -1028,7 +1028,7 @@ def main(args: list[str] | None = None) -> int:
     except (core.RouterError, PermissionError, ValueError) as exc:
         _emit(cli_envelope(False, code=_error_code_for(exc), message=str(exc)))
         return 1
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         _emit(cli_envelope(False, code="ROUTER_ERROR", message=f"Unexpected error: {exc}"))
         return 1
 

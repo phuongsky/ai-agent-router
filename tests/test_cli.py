@@ -15,7 +15,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ctxscribe import cli, core  # noqa: E402
+from ctxscribe import cli, core
 
 
 class CliTestCase(unittest.TestCase):
@@ -761,7 +761,7 @@ class CliTestCase(unittest.TestCase):
         )
 
         gen_out = self.tmp_path / "gen-out"
-        rc2, p2, _ = self.run_cli(["adapter", "generate", "--output", str(gen_out)])
+        rc2, _p2, _ = self.run_cli(["adapter", "generate", "--output", str(gen_out)])
         self.assertEqual(rc2, 0)
         self.assertTrue((gen_out / "antigravity.mcp_config.json").is_file())
         self.assertTrue((gen_out / "claude.project.mcp.json").is_file())

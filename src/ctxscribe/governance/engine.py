@@ -341,7 +341,7 @@ def validate_pack(
     tpl_root = PACKS_DIR / pack_id / "templates"
     man = build_manifest(pack_root, pack)
 
-    for _name, wf in man["workflows"].items():
+    for wf in man["workflows"].values():
         for dom in wf.get("domains", []):
             if dom not in man["domains"]:
                 issues.append({
@@ -455,7 +455,7 @@ def update_governance_readme_packs_block(root: Path, meta: dict[str, Any]) -> No
         rows.append(f"| `{pid}` | `{pver}` | {loc} | {pdesc} |")
 
     table = "\n".join(rows) if rows else "| — | — | — | *No packs registered yet* |"
-    block = "\n".join([
+    block_lines = [
         GOV_BLOCK_BEGIN,
         "## 📦 Installed Governance Packs",
         "",
@@ -465,7 +465,8 @@ def update_governance_readme_packs_block(root: Path, meta: dict[str, Any]) -> No
         "|---|---|---|---|",
         table,
         GOV_BLOCK_END,
-    ])
+    ]
+    block = "\n".join(block_lines)
 
     content = readme_path.read_text(encoding="utf-8")
     marker_re = re.compile(

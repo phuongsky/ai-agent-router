@@ -7,7 +7,7 @@ import os
 import re
 import sys
 import unicodedata
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -103,7 +103,7 @@ def _registry_path() -> Path:
 
 
 def now_local() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    return datetime.now(UTC).astimezone().isoformat(timespec="seconds")
 
 
 def normalize(text: str) -> str:
@@ -272,7 +272,7 @@ def auto_register_project(
                 "generated_modules_count": len(gen_modules),
                 "added_modules": added_res.get("added", []) if added_res else [],
             }
-        except Exception:
+        except Exception:  # noqa: BLE001
             reg["scan"] = {"scanned": False, "generated_modules_count": 0, "added_modules": []}
 
     reg["governance_hint"] = (

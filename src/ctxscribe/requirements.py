@@ -382,7 +382,7 @@ def parse_requirements_from_markdown(content: str) -> list[dict[str, Any]]:
         if crit_part:
             for line in crit_part.group(1).splitlines():
                 cl = line.strip()
-                if cl.startswith("- [ ] ") or cl.startswith("- [x] "):
+                if cl.startswith(("- [ ] ", "- [x] ")):
                     criteria.append(cl[6:].strip())
 
         reqs.append({
@@ -830,8 +830,8 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
         "1. **Entity:** Đối tượng dữ liệu trọng tâm (`Student`, `Teacher`, `Class`, `Payment`).",
         "2. **Module:** Module đích sở hữu tính năng hoặc màn hình tương tác.",
         "3. **Feature:** Tính năng cụ thể thuộc module (`StudentList`, `CreateTeacher`).",
-        "4. **Requirement Type:** `ui`, `feature`, `bug`, `rule`, `report`, "
-        "`permission`, `integration`.",
+        ("4. **Requirement Type:** `ui`, `feature`, `bug`, `rule`, `report`, "
+        "`permission`, `integration`."),
         "",
         "---",
         "",
@@ -859,8 +859,8 @@ def generate_routing_rules(project_id: str) -> dict[str, Any]:
         "",
         "## 3. Quy Tắc Giải Quyết Xung Đột & Đa Module (Cross-cutting Rules)",
         "",
-        "1. **Ưu tiên Module/Màn hình chính:** Module quản lý màn hình/dữ liệu chính "
-        "làm Primary Module; các module ảnh hưởng đưa vào `--related`.",
+        ("1. **Ưu tiên Module/Màn hình chính:** Module quản lý màn hình/dữ liệu chính "
+        "làm Primary Module; các module ảnh hưởng đưa vào `--related`."),
         "2. **Ngưỡng tin cậy:** $\\ge 70\\%$ tự động lưu ngay; $< 70\\%$ hỏi làm rõ 1 câu.",
         "3. **Safety boundary:** Không capture câu hỏi giải thích hay thảo luận ngoài dự án.",
         "",

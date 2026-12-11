@@ -13,3 +13,9 @@ build/
 *.egg-info/
 .coverage
 htmlcov/
+
+# AI Requirement Router (local-only artifacts; requirements and governance stay shareable)
+.ctxscribe/**/*.arr-tmp
+.ctxscribe/**/*.lock
+.ctxscribe/*.lock
+.ctxscribe/new_modules.json

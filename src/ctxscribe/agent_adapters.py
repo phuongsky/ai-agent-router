@@ -88,7 +88,7 @@ def _append_history(record: dict[str, Any]) -> None:
     entry = dict(record)
     entry.setdefault(
         "timestamp",
-        datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
     )
     with log_path.open("a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
@@ -184,8 +184,8 @@ def detect_agents() -> list[AgentInfo]:
             config_paths=[str(h / ".gemini/config/mcp_config.json")],
             notes=[
                 "Detected by CLI or known user config path.",
-                "IDE config path is shared with Antigravity CLI; verify via "
-                "MCP Servers > Manage MCP Servers > View raw config.",
+                ("IDE config path is shared with Antigravity CLI; verify via "
+                "MCP Servers > Manage MCP Servers > View raw config."),
             ],
         ),
         AgentInfo(
@@ -195,8 +195,8 @@ def detect_agents() -> list[AgentInfo]:
             executable=claude_cmd,
             config_paths=[str(h / ".claude.json"), "<workspace>/.mcp.json"],
             notes=[
-                "User/local MCP scopes are managed by `claude mcp`; "
-                "project scope uses .mcp.json.",
+                ("User/local MCP scopes are managed by `claude mcp`; "
+                "project scope uses .mcp.json."),
             ],
         ),
         AgentInfo(
@@ -252,7 +252,7 @@ def read_json(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict):
-            raise ValueError("JSON root must be an object")
+            raise ValueError("JSON root must be an object")  # noqa: TRY004
         return data
     except Exception as exc:
         raise ValueError(f"Cannot safely parse {path}: {exc}") from exc
@@ -330,7 +330,7 @@ def _merge_json_with_meta(
     data = read_json(path)
     servers = data.get(key, {})
     if not isinstance(servers, dict):
-        raise ValueError(f"{key} in {path} must be an object")
+        raise ValueError(f"{key} in {path} must be an object")  # noqa: TRY004
     if clean_name in servers and not overwrite:
         return "skipped-existing", None
     if dry_run:
@@ -429,7 +429,7 @@ def _run_cli(args: list[str]) -> tuple[bool, str]:
         )
         msg = (proc.stdout + "\n" + proc.stderr).strip()
         return proc.returncode == 0, msg
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         return False, str(exc)
 
 
@@ -510,7 +510,7 @@ def apply_configs(
                             read_json(target).get("mcpServers", {}).get(clean_name)
                         ),
                     })
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             report["antigravity"] = f"{prefix}ERROR: {exc}"
 
     if "claude-code" in target_agents:
@@ -542,7 +542,7 @@ def apply_configs(
                                 read_json(target).get("mcpServers", {}).get(clean_name)
                             ),
                         })
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 report["claude-code"] = f"{prefix}ERROR: {exc}"
         elif claude:
             # Delegate user scope to official Claude CLI; never edit ~/.claude.json directly.
@@ -650,7 +650,7 @@ def _rollback_json_target(
     data = read_json(target)
     servers = data.get("mcpServers", {})
     if not isinstance(servers, dict):
-        raise ValueError(f"mcpServers in {target} must be an object")
+        raise ValueError(f"mcpServers in {target} must be an object")  # noqa: TRY004
 
     cur_hash = _file_sha256(target)
     post_hash = rec.get("post_hash")
@@ -798,7 +798,7 @@ def rollback_configs(
             report["antigravity"] = _rollback_json_target(
                 "antigravity", target, clean_name, dry_run,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             report["antigravity"] = f"{prefix}ERROR: {exc}"
 
     if "claude-code" in target_agents:
@@ -808,7 +808,7 @@ def rollback_configs(
                 report["claude-code"] = _rollback_json_target(
                     "claude-code", target, clean_name, dry_run,
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 report["claude-code"] = f"{prefix}ERROR: {exc}"
         else:
             report["claude-code"] = _rollback_cli_target(
