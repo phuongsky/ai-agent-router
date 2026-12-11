@@ -242,12 +242,12 @@ class TokenOptimizerTestCase(unittest.TestCase):
         (self.workspace / "AGENTS.md").write_text("# Agents\n", encoding="utf-8")
         (self.workspace / "Resources.resx").write_text("<root></root>", encoding="utf-8")
         rule_yaml = (
-            self.workspace / ".requirement-router" / "governance"
+            self.workspace / ".ctxscribe" / "governance"
             / "business-rules" / "rules" / "core" / "BR-CORE-001" / "rule.yaml"
         )
         rule_yaml.parent.mkdir(parents=True, exist_ok=True)
         rule_yaml.write_text("id: BR-CORE-001\n", encoding="utf-8")
-        req_md = self.workspace / ".requirement-router" / "requirements" / "students" / "student-requirement.md"
+        req_md = self.workspace / ".ctxscribe" / "requirements" / "students" / "student-requirement.md"
         req_md.parent.mkdir(parents=True, exist_ok=True)
         req_md.write_text("# Students Requirements\n", encoding="utf-8")
         (self.workspace / ".env.local").write_text("DB_PASS=topsecret", encoding="utf-8")

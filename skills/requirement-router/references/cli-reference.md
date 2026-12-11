@@ -71,7 +71,7 @@ All subcommands write a single valid JSON object to `stdout` with no interactive
 
 ### 1. `arr register`
 
-Register a local project in the user's Router registry (`projects.json`) and initialize `.requirement-router/modules.json` with default modules if it does not already exist. Existing `modules.json` files are never overwritten.
+Register a local project in the user's Router registry (`projects.json`) and initialize `.requirement-router/modules.json` with only the catch-all `general` module if it does not already exist (modules are then discovered by scan or added with `arr add-modules`). Existing `modules.json` files are never overwritten.
 
 **Syntax:**
 
@@ -770,19 +770,16 @@ Scaffold and manage the Business Rule Governance (BRG 1.0) platform under `.requ
 
 #### `arr governance init`
 
-Scaffolds the complete project governance structure matching `Idea.md`:
-- `.sleuth/`: Deep-dive investigation, codebase discovery logs, root cause analyses, and architectural ideas (`README.md`).
-- `.doc/`: System documentation, architecture specifications, API contracts, and user guides (`README.md`).
-- `.dbs/`: Database governance, data dictionaries, schema diagrams, and migration plans (`README.md`).
+Scaffolds the lean project governance structure (no README-only stub folders; `.doc/modules/` is created by `arr analysis save`):
 - `business-rules/`:
   - `schemas/`: `business-rule.schema.json`, `change-request.schema.json`, `impact-report.schema.json`
   - `templates/`: `rule.template.yaml`, `rule.template.md`, `change.template.yaml`, `impact.template.yaml`
   - `changes/`: `proposals/`, `approved/`, `rejected/`
   - `changelog/`: `CHANGELOG.md`
   - `rules/core/`: Platform core rule `BR-CORE-001` (`rule.yaml` and `rule.md`)
-  - `rules/<module_id>/`: Dedicated rule subfolder with starter rules for every registered module in `modules.json` (e.g. `rules/students/BR-STU-001/`)
+  - `rules/<module_id>/`: created by you with the first real rule of a module (no placeholder rules are generated)
   - Core documents: `README.md`, `GOVERNANCE.md`, `RULE-INDEX.md`, `RULE-CHANGE-POLICY.md`, `RULE-PRIORITY.md`
-- `scripts/brg/`: Cross-platform verification scripts (`validate-rules.ps1`, `validate-links.ps1`, `check-protected-rules.ps1`, `analyze-impact.ps1`, `generate-report.ps1`)
+- Validation is `arr governance validate` (cross-platform); no PowerShell scripts are generated.
 - `.ai/brg/`: AI compliance directives (`BRG-MASTER.md`, `AI-WORKFLOW.md`, `IMPACT-ANALYSIS.md`, `DEVELOPMENT-CHECKLIST.md`)
 
 **Syntax:**
@@ -817,15 +814,13 @@ uvx --from git+https://github.com/phuongsky/ai-agent-router arr governance init 
   "business_rules_dir": "E:\\Web\\demo-crm\\.requirement-router\\governance\\business-rules",
   "relative_governance_dir": ".requirement-router/governance",
   "relative_business_rules_dir": ".requirement-router/governance/business-rules",
-  "modules": ["students", "teachers", "sales", "reports", "permissions", "notifications", "general"],
+  "modules": ["general", "students"],
   "created_files": [
     ".requirement-router/governance/business-rules/schemas/business-rule.schema.json",
     ".requirement-router/governance/business-rules/rules/core/BR-CORE-001/rule.yaml",
-    ".requirement-router/governance/business-rules/rules/students/BR-STU-001/rule.yaml",
-    ".requirement-router/governance/scripts/brg/validate-rules.ps1",
     ".requirement-router/governance/.ai/brg/BRG-MASTER.md"
   ],
-  "rules_count": 8,
+  "rules_count": 1,
   "base": {
     "pack": "_base",
     "version": "0.1.0",

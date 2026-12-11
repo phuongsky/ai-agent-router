@@ -10,7 +10,7 @@
 - **Capture requirements from natural chat:** Describe a feature, UI change, rule, or bug in any language; the AI classifies it to the right business module (`students`, `teachers`, `finance`, ...), checks duplicates, and saves clean Markdown.
 - **Auto-maintain checklists & master indexes:** Keeps companion `<module>-requirement-analysis-plan.md`, `_index.md`, and `_routing-rules.md` updated automatically.
 - **Business Rule Governance & Investigations (`arr governance`, `arr-investigation/`):** Protects critical invariants (`business-rules/`) and runs evidence-based, read-only root-cause investigations under `.investigation/cases/`.
-- **Reuse code-flow explanations (`arr analysis`):** Stores **one canonical document per subject** under `.requirement-router/governance/.doc/modules/`, verified against Git blob hashes, repo document hashes, and URL TTLs so every AI chat reuses prior work instead of creating duplicate `report.md` files.
+- **Reuse code-flow explanations (`arr analysis`):** Stores **one canonical document per subject** under `.ctxscribe/governance/.doc/modules/`, verified against Git blob hashes, repo document hashes, and URL TTLs so every AI chat reuses prior work instead of creating duplicate `report.md` files.
 - **Save tokens & redact secrets (`arr token` / UTO):** Compresses noisy logs while preserving errors/SQL exceptions/stack traces, searches allowed workspaces with automatic secret redaction, and audits sensitive files.
 - **Zero-risk multi-IDE MCP setup (`arr adapter`):** Auto-detects **Antigravity**, **Claude Code**, and **Codex**, exposing all 13 MCP tools (`8 arr_*` + `5 uto_*`) cleanly with backup and rollback.
 
@@ -74,7 +74,7 @@ arr governance pack add investigation
 ## 4. Feature & Command Quick Reference
 
 ### A. Capture, Search & Plan Requirements
-Stored under `.requirement-router/requirements/` (shared via Git; only temp/lock files are git-ignored by default).
+Stored under `.ctxscribe/requirements/` (shared via Git; only temp/lock files are git-ignored by default).
 
 | Goal | Command | Outcome |
 |---|---|---|
@@ -89,25 +89,25 @@ Stored under `.requirement-router/requirements/` (shared via Git; only temp/lock
 | Goal | Command | Outcome |
 |---|---|---|
 | Check Git tracking & duplicate IDs | `arr sync status` | Inspects Git status of modules/requirements and resolved `AGENTS.md` |
-| Sync context across AI IDEs | `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md` | Finds matching files anywhere in the codebase (skipping `.git`/`node_modules`/`.requirement-router`), or creates `.agent/AGENTS.md`, `.claude/CLAUDE.md`, `.gemini/GEMINI.md` with relative imports (`@../.agent/AGENTS.md`) |
-| Bundle requirements into one doc | `arr export --bundle` | Outputs `.requirement-router/export/requirements-bundle.md` for stakeholders or web AI |
+| Sync context across AI IDEs | `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md` | Finds matching files anywhere in the codebase (skipping `.git`/`node_modules`/`.ctxscribe`), or creates `.agent/AGENTS.md`, `.claude/CLAUDE.md`, `.gemini/GEMINI.md` with relative imports (`@../.agent/AGENTS.md`) |
+| Bundle requirements into one doc | `arr export --bundle` | Outputs `.ctxscribe/export/requirements-bundle.md` for stakeholders or web AI |
 
 ### C. Business Rule Governance & Investigation Packs
-Documents live under `.requirement-router/governance/` (`.sleuth/`, `.doc/`, `.dbs/`, `business-rules/`, `.ai/common/`, `.investigation/`).
+Documents live under `.ctxscribe/governance/` (`business-rules/`, `.ai/common/`, `.doc/modules/` for cached analyses, and `.investigation/` when the pack is installed).
 
 | Goal | Command | Outcome |
 |---|---|---|
 | Preview governance setup | `arr governance init --dry-run` | Shows files to be created without writing |
 | List available/installed packs | `arr governance pack list` | Shows `_base`, `investigation`, and installation state |
-| Install Investigation Pack | `arr governance pack add investigation` | Scaffolds workflows, capabilities, and per-module domains |
-| Sync after adding new modules | `arr governance sync` | Creates missing domains while preserving user-edited files (`skipped_modified`) |
+| Install Investigation Pack | `arr governance pack add investigation` | Scaffolds workflows, capabilities, and domains for `general` and modules that have content (`--all-modules` for every module) |
+| Sync after adding new modules | `arr governance sync` | Creates domains for modules that gained a requirement or analysis, preserving user-edited files (`skipped_modified`) |
 | Validate packs & links | `arr governance validate` | Verifies domain references, links, and conciseness |
 | View governance overview | `arr governance status` | Reports rule count, installed packs, and modified seed files |
 
 > **Non-destructive guard:** Hand-edited seed files (such as `domains/students/context.md`) are protected via `.arr-lock.json` SHA-256 checksums and are never overwritten unless you explicitly pass `--force`.
 
 ### D. Shared Code-Flow Analysis Cache (`arr analysis`)
-Stores **one canonical, freshness-checked file** per subject under `.requirement-router/governance/.doc/modules/<module>/<subject>.md`.
+Stores **one canonical, freshness-checked file** per subject under `.ctxscribe/governance/.doc/modules/<module>/<subject>.md`.
 
 | Goal | Command | Outcome |
 |---|---|---|
@@ -155,7 +155,7 @@ arr adapter rollback --confirm                      # Optional: revert only UTO-
   → Calls `arr analysis find` first: answers directly from `## TL;DR` if fresh, or reads only changed diff lines if stale.
 - **Run a quick read-only investigation (no need to mention `.investigation/` or `cases/`):**  
   `arr-investigation/ why is the class attendance rate wrong in module classes`  
-  → Loads `.requirement-router/governance/.investigation/` progressively and auto-saves `report.md` to `.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`.
+  → Loads `.ctxscribe/governance/.investigation/` progressively and auto-saves `report.md` to `.ctxscribe/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`.
 - **Export everything for stakeholders:**  
   *"Export all project requirements into a single bundle file."*
 

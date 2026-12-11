@@ -3,28 +3,31 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ai-agent-router"
+name = "ctxaiscribe"
 version = "2.2.0"
-description = "Universal, IDE-agnostic requirement router and agent skill for AI coding assistants"
+description = "Local-first context layer for AI coding agents: one canonical analysis per topic, fewer tokens"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "AI Requirement Router Contributors" }]
-keywords = ["mcp", "agent-skills", "requirements", "git", "ide-agnostic"]
+authors = [{ name = "ctxaiscribe Contributors" }]
+keywords = ["mcp", "agent-skills", "context-engineering", "agents-md", "git", "ide-agnostic"]
 dependencies = ["mcp>=1.28,<2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10"]
 
 [project.scripts]
-arr = "requirement_router.cli:main"
-arr-mcp = "requirement_router.server:main"
-uto-mcp = "requirement_router.server:main"
-uto-adapter = "requirement_router.agent_adapters:main"
+ctxscribe = "ctxscribe.cli:main"
+ctxscribe-mcp = "ctxscribe.server:main"
+ctxscribe-adapter = "ctxscribe.agent_adapters:main"
+arr = "ctxscribe.cli:main"
+arr-mcp = "ctxscribe.server:main"
+uto-mcp = "ctxscribe.server:main"
+uto-adapter = "ctxscribe.agent_adapters:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/requirement_router"]
-artifacts = ["src/requirement_router/governance/packs/**/.ai/**"]
+packages = ["src/ctxscribe", "src/requirement_router"]
+artifacts = ["src/ctxscribe/governance/packs/**/.ai/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

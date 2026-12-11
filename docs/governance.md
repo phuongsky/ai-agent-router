@@ -1,7 +1,7 @@
 # Governance Packs
 
 Governance keeps project rules and investigation know-how next to the requirements, in
-`.requirement-router/governance/`, so every AI agent reads the same rules instead of guessing.
+`.ctxscribe/governance/`, so every AI agent reads the same rules instead of guessing.
 Everything is plain Markdown/JSON, created by `arr` and safe to commit.
 
 ## Commands
@@ -23,8 +23,8 @@ Prefix with `uvx --from git+https://github.com/phuongsky/ai-agent-router ` when 
 
 | Pack | Location | Installed by | Purpose |
 |---|---|---|---|
-| `_base` | `.requirement-router/governance/` | `arr governance init` | `AGENTS.md`, `governance.json`, shared `.ai/common/*` standards (guardrails, evidence, confidence levels, output format) plus BRG folders (`business-rules/`, `.sleuth/`, `.doc/`, `.dbs/`). |
-| `investigation` | `.requirement-router/governance/.investigation/` | `arr governance pack add investigation` | Five reusable capabilities (`explore`, `inquiry`, `sleuth`, `probe`, `research`), workflows, and a `domains/<module-id>/` profile generated for every module in `modules.json`. |
+| `_base` | `.ctxscribe/governance/` | `arr governance init` | `AGENTS.md`, `governance.json`, shared `.ai/common/*` standards (guardrails, evidence, confidence levels, output format) plus the BRG folder `business-rules/` (only the core rule is generated; add module rules as you write them). |
+| `investigation` | `.ctxscribe/governance/.investigation/` | `arr governance pack add investigation` | Five reusable capabilities (`explore`, `inquiry`, `sleuth`, `probe`, `research`), workflows, and a `domains/<module-id>/` profile for `general` and for every module that has a recorded requirement or saved analysis (`--all-modules` forces all; `"scaffold": true` in `modules.json` opts one in). Run `arr governance sync` after a module gains content. |
 
 ## Investigations
 
@@ -35,7 +35,7 @@ arr-investigation/ why does the attendance report show 0 for class 10A?
 ```
 
 The agent runs the investigation read-only and saves the report to
-`.requirement-router/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`.
+`.ctxscribe/governance/.investigation/cases/<YYYY-MM-DD>-<slug>/report.md`.
 It does not call `arr save` unless you ask to turn a finding into a requirement.
 
 Explanations of how existing code works (stable knowledge, not an incident) belong in the

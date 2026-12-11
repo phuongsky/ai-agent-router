@@ -8,8 +8,8 @@ AI Requirement Router organizes project-level AI engineering governance into mod
 
 | Pack | Directory | Installed By | Purpose |
 |---|---|---|---|
-| `_base` | `.requirement-router/governance/` | `arr governance init` (automatic) | Installs `governance/AGENTS.md`, `governance.json`, and shared `.ai/common/*` rules alongside BRG (`business-rules/`), `.sleuth/`, `.doc/`, and `.dbs/`. |
-| `investigation` | `.requirement-router/governance/.investigation/` | `arr governance pack add investigation` | Structured 5-phase root-cause investigation pack (`explore`, `inquiry`, `sleuth`, `probe`, `research`) with automated `domains/<module-id>/` generation for every module in `modules.json`. |
+| `_base` | `.requirement-router/governance/` | `arr governance init` (automatic) | Installs `governance/AGENTS.md`, `governance.json`, and shared `.ai/common/*` rules alongside BRG (`business-rules/`). |
+| `investigation` | `.requirement-router/governance/.investigation/` | `arr governance pack add investigation` | Structured 5-phase root-cause investigation pack (`explore`, `inquiry`, `sleuth`, `probe`, `research`) with `domains/<module-id>/` profiles for `general` and modules with a recorded requirement or analysis (`--all-modules` for all). |
 
 ---
 

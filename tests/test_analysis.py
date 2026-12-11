@@ -242,7 +242,7 @@ class AnalysisGitTests(AnalysisTestCase):
 
     def test_context_block_carries_the_rule(self) -> None:
         self.ok(["sync", "context"])
-        text = (self.project / ".agent" / "AGENTS.md").read_text(encoding="utf-8")
+        text = (self.project / ".ctxscribe" / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("arr analysis find", text)
         self.assertLess(len(text.encode("utf-8")), 2048)
 

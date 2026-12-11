@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Leaner generated tree: new projects are seeded with only the `general` module (no education/sales presets); `arr scan` ignores framework layer folders (`Http`, `Controllers`, `services`, ...) so `https`/`controllers` are no longer proposed as modules; governance domain profiles are scaffolded only for `general` and modules that have a recorded requirement or saved analysis (`"scaffold": true` in `modules.json` or `--all-modules` forces it); no per-module placeholder `BR-XXX-001` rules, no README-only `.sleuth/` `.doc/` `.dbs/` stubs and no PowerShell `scripts/brg/*.ps1` (use `arr governance validate`); `governance.json` no longer duplicates the module list. Existing trees keep working; generated files are never deleted.
 - Added one-command `arr upgrade` (`npx skills add phuongsky/ai-agent-router --skill requirement-router arr-investigation -y`, `uv tool install --force ...`, `arr governance sync`, and `arr sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`).
 - On macOS/Linux the registry, generated adapter configs, and adapter journal now default to `$XDG_DATA_HOME` (`~/.local/share`) next to UTO data instead of `~/AppData/Local`, while automatically falling back to existing legacy data if present (`_paths.py`).
 - Modularized monolithic `core.py` into single-responsibility modules (`registry.py`, `scan.py`, `requirements.py`, `context_sync.py`, `brg.py`, `brg_templates.py`, `_fsutil.py`, `_paths.py`, `secret_filter.py`) while keeping `core.py` as a full compatibility facade.
