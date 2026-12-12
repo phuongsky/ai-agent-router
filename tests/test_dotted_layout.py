@@ -84,10 +84,49 @@ class DottedLayoutTestCase(unittest.TestCase):
         readme = self.cfg / "README.md"
         text = readme.read_text(encoding="utf-8")
         self.assertIn("ctxscribe governance add-rule", text)
+        self.assertIn("agent skills", text)
         self.assertIn("leading `.`", text)
         readme.write_text("# mine\n", encoding="utf-8")
         self.run_cli(["register", "."])
         self.assertEqual(readme.read_text(encoding="utf-8"), "# mine\n")
+
+    def test_readme_refreshes_only_unedited_older_copies(self) -> None:
+        self.run_cli(["register", "."])
+        readme = self.cfg / "README.md"
+        readme.write_text("# edited by me\n", encoding="utf-8")
+        self.assertFalse(layout.ensure_readme(self.cfg))
+        self.assertEqual(readme.read_text(encoding="utf-8"), "# edited by me\n")
+        # An earlier release's text is a generated copy: replaced by the current one.
+        old = "# .ctxscribe\nold generated text\n"
+        with mock.patch.object(layout, "PREVIOUS_README_HASHES", frozenset({layout.hashlib.sha256(old.encode()).hexdigest()})):
+            readme.write_text(old, encoding="utf-8")
+            self.assertTrue(layout.ensure_readme(self.cfg))
+        self.assertEqual(readme.read_text(encoding="utf-8"), layout.README_TEXT)
+
+    def test_every_readme_command_exists(self) -> None:
+        """Each `ctxscribe ...` line in the README must resolve to a real subcommand."""
+        checked = 0
+        in_code = False
+        for line in layout.README_TEXT.splitlines():
+            if line.startswith("```"):
+                in_code = not in_code
+                continue
+            if not (in_code and line.startswith("ctxscribe ")):
+                continue
+            words: list[str] = []
+            for token in line.split("#")[0].split()[1:]:
+                if token.startswith(("-", "<", '"', ".")):
+                    break
+                words.append(token)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    rc = cli.main([*words, "--help"])
+                except SystemExit as exc:
+                    rc = int(exc.code or 0)
+            self.assertEqual(rc, 0, f"README command does not exist: ctxscribe {' '.join(words)}")
+            checked += 1
+        self.assertGreaterEqual(checked, 15)
 
     def test_generated_tree_uses_dotted_static_names(self) -> None:
         self.run_cli(["register", "."])
