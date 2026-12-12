@@ -11,6 +11,7 @@ from typing import Any
 from . import analysis, context_sync, requirements
 from ._fsutil import atomic_write_text, file_lock
 from .governance import engine as gov_engine
+from .layout import dot_static_layout, ensure_readme, static_layout_pending
 from .registry import (
     ANALYSIS_DIR,
     CONFIG_NAME,
@@ -168,11 +169,13 @@ def run_migrate(root: Path, *, dry_run: bool = False) -> dict[str, Any]:
             f"Both {LEGACY_CONFIG_NAME}/ and {CONFIG_NAME}/ exist in {root}. "
             "Merge or remove one of them by hand, then re-run `ctxscribe migrate`."
         )
-    if not migration_needed(root):
+    if not migration_needed(root) and not static_layout_pending(new):
+        readme_created = new.is_dir() and not dry_run and ensure_readme(new)
         return {
             "status": "already_migrated" if new.is_dir() else "nothing_to_migrate",
             "root": str(root),
             "dry_run": dry_run,
+            **({"readme_created": True} if readme_created else {}),
         }
     rename_dir = old.is_dir()
 
@@ -189,6 +192,9 @@ def run_migrate(root: Path, *, dry_run: bool = False) -> dict[str, Any]:
             result["lock_files_rekeyed"] = _count_lock_changes(old)
             result["gitignore_updated"] = _rewrite_gitignore(root, True)
         result.update(_move_analysis(base, True))
+        dotted = dot_static_layout(base, dry_run=True)
+        if dotted["moved"] or dotted["conflicts"]:
+            result["dotted_layout"] = dotted
         return result
 
     if rename_dir:
@@ -202,6 +208,11 @@ def run_migrate(root: Path, *, dry_run: bool = False) -> dict[str, Any]:
         if lock_file.exists():
             lock_file.unlink(missing_ok=True)
     result.update(_move_analysis(new, False))
+    dotted = dot_static_layout(new)
+    if dotted["moved"] or dotted["conflicts"]:
+        result["dotted_layout"] = dotted
+    if ensure_readme(new):
+        result["readme_created"] = True
 
     project = find_project_by_path(root)
     if project is None:

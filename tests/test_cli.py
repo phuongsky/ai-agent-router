@@ -144,8 +144,8 @@ class CliTestCase(unittest.TestCase):
         self.assertIn("bookings", module_ids)
         self.assertIn("rooms", module_ids)
 
-        # Verify new_modules.json exists inside .ctxscribe
-        self.assertTrue((hotel_dir / ".ctxscribe" / "new_modules.json").is_file())
+        # Verify new_modules.json is not generated inside .ctxscribe
+        self.assertFalse((hotel_dir / ".ctxscribe" / "new_modules.json").exists())
 
     def test_list_projects_and_alias(self) -> None:
         self.run_cli(["register", "."], cwd=self.project_dir)

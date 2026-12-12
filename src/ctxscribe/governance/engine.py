@@ -11,11 +11,13 @@ from typing import Any
 
 from .._fsutil import atomic_write_text, file_lock
 from ..core import GovernancePackNotFound, UnsafePath, safe_path
+from ..layout import dot_static_layout
 from ..registry import active_modules
 
 PACKS_DIR = Path(__file__).parent / "packs"
 GOV_REL = ".ctxscribe/governance"
 LOCK_NAME = ".arr-lock.json"
+MANIFEST_NAME = ".manifest.json"
 GOV_META_NAME = "governance.json"
 TOKEN = re.compile(r"\{\{(\w+)\}\}")
 PACK_ID_RE = re.compile(r"[a-z_][a-z0-9_-]{1,31}")
@@ -244,7 +246,7 @@ def apply_plan(
 
 
 def build_manifest(pack_root: Path, pack: dict[str, Any]) -> dict[str, Any]:
-    """Generate manifest.json dynamically from on-disk frontmatter and directory tree."""
+    """Generate .manifest.json dynamically from on-disk frontmatter and directory tree."""
     workflows: dict[str, Any] = {}
     wf_dir = pack_root / "workflows"
     if wf_dir.is_dir():
@@ -263,7 +265,7 @@ def build_manifest(pack_root: Path, pack: dict[str, Any]) -> dict[str, Any]:
             }
 
     caps: dict[str, Any] = {}
-    cap_root = pack_root / "capabilities"
+    cap_root = pack_root / ".capabilities"
     if cap_root.is_dir():
         for d in sorted(cap_root.iterdir()):
             method = d / "method.md"
@@ -271,7 +273,7 @@ def build_manifest(pack_root: Path, pack: dict[str, Any]) -> dict[str, Any]:
                 fm = parse_frontmatter(method.read_text(encoding="utf-8"))
                 phase = str(fm.get("phase", "0"))
                 caps[d.name] = {
-                    "path": f"capabilities/{d.name}/method.md",
+                    "path": f".capabilities/{d.name}/method.md",
                     "phase": int(phase) if phase.isdigit() else 0,
                     "use_when": fm.get("use_when", ""),
                     "not_when": fm.get("not_when", ""),
@@ -492,7 +494,7 @@ def pack_add(
     overwrite_modified: bool = False,
     all_modules: bool = False,
 ) -> dict[str, Any]:
-    """Install or update a governance pack and build its disk-driven manifest.json.
+    """Install or update a governance pack and build its disk-driven .manifest.json.
 
     Per-module scaffolding is created only for active modules (see ``active_modules``) unless
     ``all_modules`` is set.
@@ -500,6 +502,8 @@ def pack_add(
     pack = load_pack(pack_id)
     pack_dir = str(pack.get("dir", pack_id))
     modules = active_modules(root, modules, include_all=all_modules)
+    if not dry_run:
+        dot_static_layout(root / ".ctxscribe")
     result = apply_plan(
         root,
         pack_dir,
@@ -510,7 +514,7 @@ def pack_add(
     if not dry_run:
         pack_root = safe_path(root, _pack_base_rel(pack_dir))
         if pack_id != "_base" or (pack_root / "workflows").is_dir():
-            manifest_rel = f"{_pack_base_rel(pack_dir)}/manifest.json"
+            manifest_rel = f"{_pack_base_rel(pack_dir)}/{MANIFEST_NAME}"
             manifest = Planned(
                 manifest_rel,
                 json.dumps(build_manifest(pack_root, pack), indent=2, ensure_ascii=False),
@@ -563,6 +567,8 @@ def sync_packs(
     all_modules: bool = False,
 ) -> dict[str, Any]:
     """Sync installed governance packs when modules.json or templates change."""
+    if not dry_run:
+        dot_static_layout(root / ".ctxscribe")
     if pack_id:
         load_pack(pack_id)
         targets = [pack_id]
@@ -640,7 +646,7 @@ def get_packs_status(root: Path) -> dict[str, Any]:
         if not isinstance(lock, dict):
             continue
         for rel_dest, recorded_hash in lock.items():
-            if rel_dest.endswith("manifest.json"):
+            if rel_dest.endswith(MANIFEST_NAME):
                 continue
             target = safe_path(root, str(rel_dest))
             if target.is_file():

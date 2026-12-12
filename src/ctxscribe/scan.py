@@ -12,7 +12,6 @@ from .registry import (
     get_project,
     read_json,
     slugify,
-    write_json_atomic,
 )
 from .secret_filter import is_secret_name
 
@@ -341,14 +340,6 @@ def scan_project(
         model_files=model_files,
     )
 
-    config_dir = root / CONFIG_NAME
-    config_dir.mkdir(parents=True, exist_ok=True)
-    new_modules_path = config_dir / "new_modules.json"
-    write_json_atomic(new_modules_path, {
-        "schema_version": 1,
-        "modules": inferred_modules,
-    })
-
     return {
         "project_id": project_id,
         "root": ".",
@@ -358,7 +349,6 @@ def scan_project(
         "model_files": model_files,
         "route_files": route_files,
         "docs": docs,
-        "new_modules_file": f"{CONFIG_NAME}/new_modules.json",
         "generated_modules": inferred_modules,
         "truncated": truncated,
     }

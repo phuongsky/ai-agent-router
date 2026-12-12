@@ -391,12 +391,12 @@ proposing or changing source code.
 ```text
 .ctxscribe/governance/
 ├── README.md                     # Overview and BRG operational guide (this file)
-├── GOVERNANCE.md                 # Governance principles, protection levels, and roles
+├── .GOVERNANCE.md                # Governance principles, protection levels, and roles
 ├── RULE-INDEX.md                 # Master catalog linking all active BR-IDs
-├── RULE-CHANGE-POLICY.md         # Change request workflow and approval policies
-├── RULE-PRIORITY.md              # Priority hierarchy and conflict resolution
+├── .RULE-CHANGE-POLICY.md        # Change request workflow and approval policies
+├── .RULE-PRIORITY.md             # Priority hierarchy and conflict resolution
 │
-├── schemas/                      # JSON Schemas validating YAML definitions
+├── .schemas/                     # JSON Schemas validating YAML definitions
 │   ├── business-rule.schema.json
 │   ├── change-request.schema.json
 │   └── impact-report.schema.json
@@ -413,7 +413,7 @@ proposing or changing source code.
 ├── changelog/                    # Versioned audit logs
 │   └── CHANGELOG.md
 │
-└── templates/                    # Standardized templates for rules and CRs
+└── .templates/                   # Standardized templates for rules and CRs
     ├── rule.template.yaml
     ├── rule.template.md
     ├── change.template.yaml
@@ -424,7 +424,7 @@ proposing or changing source code.
 
 ## 3. Adding Rules
 
-Copy `templates/rule.template.md` and `templates/rule.template.yaml` into `rules/<module>/BR-<ID>/`
+Copy `.templates/rule.template.md` and `.templates/rule.template.yaml` into `rules/<module>/BR-<ID>/`
 (create the folder when the first real rule for that module exists) and list it in `RULE-INDEX.md`.
 
 ---
@@ -435,7 +435,7 @@ Copy `templates/rule.template.md` and `templates/rule.template.yaml` into `rules
 2. **Impact Analysis:** Verify proposed changes will not violate `business_constraints`.
 3. **Plan Development:** Formulate tests and steps while preserving `STRICT` invariants.
 4. **Implement & Validate:** Apply changes and run automated tests.
-5. **Change Request:** File a Change Request per [`RULE-CHANGE-POLICY.md`](RULE-CHANGE-POLICY.md).
+5. **Change Request:** File a Change Request per [`.RULE-CHANGE-POLICY.md`](.RULE-CHANGE-POLICY.md).
 """
 
 
@@ -506,7 +506,7 @@ def _build_brg_change_policy() -> str:
     return """# Rule Change Policy & Flexible Approval Workflow
 ## Business Rule Governance (BRG 1.0)
 
-> **Reference:** [`GOVERNANCE.md`](GOVERNANCE.md)
+> **Reference:** [`.GOVERNANCE.md`](.GOVERNANCE.md)
 
 ---
 
@@ -544,7 +544,7 @@ def _build_brg_priority() -> str:
     return """# Rule Priority & Conflict Resolution
 ## Business Rule Governance (BRG 1.0)
 
-> **Reference:** [`GOVERNANCE.md`](GOVERNANCE.md)
+> **Reference:** [`.GOVERNANCE.md`](.GOVERNANCE.md)
 
 ---
 
@@ -714,7 +714,7 @@ def _build_rule_index(
     return f"""# Business Rule Master Index — Danh Mục Tra Cứu Quy Tắc Nghiệp Vụ
 
 > **Business Rule Governance (BRG 1.0)**  
-> **Project:** `{project_id}` | Governance: [`GOVERNANCE.md`](GOVERNANCE.md)
+> **Project:** `{project_id}` | Governance: [`.GOVERNANCE.md`](.GOVERNANCE.md)
 
 ---
 

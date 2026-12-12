@@ -448,7 +448,7 @@ ctxscribe scan [--project PROJECT_ID] [--max-depth N] [--max-entries N] [--json]
 - Respects `.gitignore` plus a built-in ignore list (`.git`, `node_modules`, `vendor`, `dist`, `build`, `.next`, `target`, `bin`, `obj`, `__pycache__`, `.venv`, `.idea`, `.vscode`, caches).
 - Always skips `.env*`, `*.pem`, `*.key`, `id_rsa*`, `credentials*`, `secrets*`.
 - Does not follow symlinks that leave the project root.
-- Automatically infers candidate business modules from models and features, saving draft module definitions to `.ctxscribe/new_modules.json`.
+- Automatically infers candidate business modules from models and features, returning draft module definitions in `generated_modules` (without writing `.ctxscribe/new_modules.json`).
 
 **Example:**
 
@@ -471,7 +471,6 @@ uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe scan --json
   "model_files": ["app/Models/Order.php"],
   "route_files": ["routes/web.php"],
   "docs": ["README.md", "docs/overview.md"],
-  "new_modules_file": ".ctxscribe/new_modules.json",
   "generated_modules": [
     {
       "id": "orders",
@@ -772,13 +771,13 @@ Scaffold and manage the Business Rule Governance (BRG 1.0) platform under `.ctxs
 
 Scaffolds the lean project governance structure (no README-only stub folders; the analysis cache lives in `.ctxscribe/analysis/`, created by `ctxscribe analysis save`):
 - `business-rules/`:
-  - `schemas/`: `business-rule.schema.json`, `change-request.schema.json`, `impact-report.schema.json`
-  - `templates/`: `rule.template.yaml`, `rule.template.md`, `change.template.yaml`, `impact.template.yaml`
+  - `.schemas/`: `business-rule.schema.json`, `change-request.schema.json`, `impact-report.schema.json`
+  - `.templates/`: `rule.template.yaml`, `rule.template.md`, `change.template.yaml`, `impact.template.yaml`
   - `changes/`: `proposals/`, `approved/`, `rejected/`
   - `changelog/`: `CHANGELOG.md`
   - `rules/core/`: Platform core rule `BR-CORE-001` (`rule.yaml` and `rule.md`)
   - `rules/<module_id>/`: created by you with the first real rule of a module (no placeholder rules are generated)
-  - Core documents: `README.md`, `GOVERNANCE.md`, `RULE-INDEX.md`, `RULE-CHANGE-POLICY.md`, `RULE-PRIORITY.md`
+  - Core documents: `README.md`, `.GOVERNANCE.md`, `RULE-INDEX.md`, `.RULE-CHANGE-POLICY.md`, `.RULE-PRIORITY.md`
 - Validation is `ctxscribe governance validate` (cross-platform); no PowerShell scripts are generated.
 - `.ai/brg/`: AI compliance directives (`BRG-MASTER.md`, `AI-WORKFLOW.md`, `IMPACT-ANALYSIS.md`, `DEVELOPMENT-CHECKLIST.md`)
 
@@ -816,7 +815,7 @@ uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe governance ini
   "relative_business_rules_dir": ".ctxscribe/governance/business-rules",
   "modules": ["general", "students"],
   "created_files": [
-    ".ctxscribe/governance/business-rules/schemas/business-rule.schema.json",
+    ".ctxscribe/governance/business-rules/.schemas/business-rule.schema.json",
     ".ctxscribe/governance/business-rules/rules/core/BR-CORE-001/rule.yaml",
     ".ctxscribe/governance/.ai/brg/BRG-MASTER.md"
   ],
@@ -848,11 +847,11 @@ ctxscribe governance pack add <pack_id> [--project PROJECT_ID] [--dry-run] [--fo
 
 - Uses `.arr-lock.json` SHA-256 hashes to classify files into `created`, `updated`, `unchanged`, and `skipped_modified`.
 - User-edited `seed` files are preserved unless `--force` is passed.
-- Automatically expands module domains (`domains/<module_id>/`) for every registered module and builds `manifest.json` from on-disk frontmatter.
+- Automatically expands module domains (`domains/<module_id>/`) for every registered module and builds `.manifest.json` from on-disk frontmatter.
 
 #### `ctxscribe governance sync`
 
-Regenerate `managed` files (`manifest.json`, `governance.json`, `governance/README.md` pack block), scaffold domains for newly added modules in `modules.json`, and refresh the root `AGENTS.md` managed block:
+Regenerate `managed` files (`.manifest.json`, `governance.json`, `governance/README.md` pack block), scaffold domains for newly added modules in `modules.json`, and refresh the root `AGENTS.md` managed block:
 
 ```bash
 ctxscribe governance sync [--pack PACK_ID] [--project PROJECT_ID] [--dry-run] [--json]

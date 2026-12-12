@@ -5,7 +5,7 @@ triggers: [keyword one, keyword two]
 inputs: [entity_id, timeframe]
 domains: [module_id]
 capabilities: [explore, inquiry, sleuth, probe]
-output: templates/investigation-report.md
+output: .templates/investigation-report.md
 ---
 
 # Workflow Template

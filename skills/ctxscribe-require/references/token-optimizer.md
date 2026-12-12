@@ -50,7 +50,7 @@ All commands emit the standard `ctxscribe` JSON envelope:
 1. **Protected Categories (`audit` & `inventory`)**:
    - `agent-instructions`: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`
    - `localization`: `*.resx`
-   - `business-rules`: `**/business-rules/**`, `rule.yaml`, `rule.md`, `GOVERNANCE.md`, `RULE-INDEX.md`, `RULE-CHANGE-POLICY.md`, `RULE-PRIORITY.md`, `*rulebook*`
+   - `business-rules`: `**/business-rules/**`, `rule.yaml`, `rule.md`, `.GOVERNANCE.md`, `RULE-INDEX.md`, `.RULE-CHANGE-POLICY.md`, `.RULE-PRIORITY.md`, `*rulebook*`
    - `requirements`: `*-requirement.md`, `*-requirement-analysis-plan.md`, `_index.md`, `_routing-rules.md`, `.ctxscribe/modules.json`
 2. **Secret Exclusion**: `.env*`, `secrets.json`, `credentials.json`, `id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.pfx`, `*.p12` are skipped from search/estimate/inventory and only reported by path in `audit`.
 3. **Critical Evidence Preservation**: `optimize` retains errors, warnings, `FAIL`, Python `Traceback`, C# `at ...(...)` / `--- End of stack trace`, SQL exceptions (`SqlException`, `ORA-*`, `Msg ..., Level ...`, `deadlock`), and `Expected:`/`Actual:` assertions. If validation fails, it returns the unmodified input.

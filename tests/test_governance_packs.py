@@ -107,7 +107,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertTrue(add_p["success"])
         self.assertFalse(add_p["data"]["dry_run"])
         self.assertTrue(inv_dir.is_dir())
-        self.assertTrue((inv_dir / "manifest.json").is_file())
+        self.assertTrue((inv_dir / ".manifest.json").is_file())
         self.assertTrue((inv_dir / ".arr-lock.json").is_file())
 
         modules = core.get_modules(core.get_project("crm-pack-test"))
@@ -125,7 +125,7 @@ class GovernancePacksTestCase(unittest.TestCase):
             ):
                 self.assertTrue((dom / fname).is_file())
 
-        manifest = json.loads((inv_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((inv_dir / ".manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["pack"], "investigation")
         self.assertIn("general-root-cause", manifest["workflows"])
         self.assertEqual(
@@ -228,7 +228,7 @@ class GovernancePacksTestCase(unittest.TestCase):
         self.assertIn("Keep me.", ctx_file.read_text(encoding="utf-8"))
 
         self.assertFalse((inv_dir / "domains" / "_modules.md").exists())
-        manifest = json.loads((inv_dir / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((inv_dir / ".manifest.json").read_text(encoding="utf-8"))
         self.assertIn("branches", manifest["domains"])
 
         gov_readme = (

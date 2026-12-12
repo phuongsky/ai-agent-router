@@ -208,12 +208,11 @@ class CoreTestCase(unittest.TestCase):
             self.assertNotIn(".env", item)
             self.assertNotIn("server.key", item)
 
-        # Verify new_modules.json was generated inside .ctxscribe
+        # Verify new_modules.json is not generated and inferred modules are returned in scan_result
         new_modules_path = proj_dir / ".ctxscribe" / "new_modules.json"
-        self.assertTrue(new_modules_path.is_file())
-        self.assertEqual(scan_result["new_modules_file"], ".ctxscribe/new_modules.json")
-        new_mods_data = json.loads(new_modules_path.read_text(encoding="utf-8"))
-        inferred_ids = [m["id"] for m in new_mods_data.get("modules", [])]
+        self.assertFalse(new_modules_path.exists())
+        self.assertNotIn("new_modules_file", scan_result)
+        inferred_ids = [m["id"] for m in scan_result.get("generated_modules", [])]
         self.assertIn("orders", inferred_ids)
 
     def test_add_modules(self) -> None:
@@ -526,21 +525,21 @@ class CoreTestCase(unittest.TestCase):
 
         # Core docs under business-rules/
         self.assertTrue((br_path / "README.md").is_file())
-        self.assertTrue((br_path / "GOVERNANCE.md").is_file())
+        self.assertTrue((br_path / ".GOVERNANCE.md").is_file())
         self.assertTrue((br_path / "RULE-INDEX.md").is_file())
-        self.assertTrue((br_path / "RULE-CHANGE-POLICY.md").is_file())
-        self.assertTrue((br_path / "RULE-PRIORITY.md").is_file())
+        self.assertTrue((br_path / ".RULE-CHANGE-POLICY.md").is_file())
+        self.assertTrue((br_path / ".RULE-PRIORITY.md").is_file())
 
-        # Schemas under business-rules/schemas/
-        self.assertTrue((br_path / "schemas" / "business-rule.schema.json").is_file())
-        self.assertTrue((br_path / "schemas" / "change-request.schema.json").is_file())
-        self.assertTrue((br_path / "schemas" / "impact-report.schema.json").is_file())
+        # Schemas under business-rules/.schemas/
+        self.assertTrue((br_path / ".schemas" / "business-rule.schema.json").is_file())
+        self.assertTrue((br_path / ".schemas" / "change-request.schema.json").is_file())
+        self.assertTrue((br_path / ".schemas" / "impact-report.schema.json").is_file())
 
-        # Templates under business-rules/templates/
-        self.assertTrue((br_path / "templates" / "rule.template.yaml").is_file())
-        self.assertTrue((br_path / "templates" / "rule.template.md").is_file())
-        self.assertTrue((br_path / "templates" / "change.template.yaml").is_file())
-        self.assertTrue((br_path / "templates" / "impact.template.yaml").is_file())
+        # Templates under business-rules/.templates/
+        self.assertTrue((br_path / ".templates" / "rule.template.yaml").is_file())
+        self.assertTrue((br_path / ".templates" / "rule.template.md").is_file())
+        self.assertTrue((br_path / ".templates" / "change.template.yaml").is_file())
+        self.assertTrue((br_path / ".templates" / "impact.template.yaml").is_file())
 
         # Changes & changelog under business-rules/
         self.assertTrue((br_path / "changes" / "proposals").is_dir())

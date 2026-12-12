@@ -8,7 +8,7 @@ Every governance pack under `.ctxscribe/governance/` must satisfy this contract 
 2. **Required pack root files**:
    - `README.md` — Human-readable purpose, layout, and onboarding guide.
    - `AGENTS.md` — Agent load order and pack rules (**strictly ≤ 60 lines**).
-   - `manifest.json` — Machine-generated (`managed`) index derived from frontmatter and directory layout.
+   - `.manifest.json` — Machine-generated (`managed`) index derived from frontmatter and directory layout.
    - `CHANGELOG.md` — Pack version history.
 3. **Declared permissions**: `pack.json` must specify `mode` (`read-only` by default) and `writable` (explicit subdirectory whitelist such as `["cases"]`).
 

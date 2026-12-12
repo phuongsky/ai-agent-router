@@ -101,7 +101,7 @@ Do **not** run discovery on every requirement capture.
 
 #### Procedure
 
-1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore`, never reads secret files, and automatically synthesizes draft modules into `.ctxscribe/new_modules.json`:
+1. **Scan (read-only).** Prefer the CLI helper, which respects `.gitignore`, never reads secret files, and returns inferred draft modules in `generated_modules`:
 
    ```bash
    $ARR scan --json
@@ -109,7 +109,7 @@ Do **not** run discovery on every requirement capture.
 
    If the command is unknown (older version) or fails, scan with your own file tools instead: project manifests (`package.json`, `pyproject.toml`, `composer.json`, `pom.xml`, `go.mod`, ...), top-level and `src/`/`app/` directories, routes/controllers/models/pages/features folders, and existing docs. Skip `.git`, `node_modules`, `vendor`, build outputs, caches, test fixtures, and any secret files (`.env*`, keys, credentials).
 
-2. **Group into business modules.** Follow [references/module-discovery.md](module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns. Review the modules generated in `.ctxscribe/new_modules.json`.
+2. **Group into business modules.** Follow [references/module-discovery.md](module-discovery.md). In short: a module is something a product owner would name in a requirement (Orders, Reports, Permissions), not a technical layer (utils, middleware, config). Aim for 5–15 modules, merge tiny ones, and always keep a `general` module for cross-cutting concerns. Review the modules returned in `generated_modules`.
 
 3. **Match the project's existing convention.** Read the current `list-modules` output. Reuse the same `file` path pattern as existing entries. If none exist, use `.ctxscribe/requirements/<id>/<id>-requirement.md`.
 

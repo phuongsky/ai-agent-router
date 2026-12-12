@@ -231,7 +231,7 @@ def add_rule(
         raise RouterError("--title must be at least 5 characters")
     root = Path(project["root"]).resolve()
     br_dir = root / CONFIG_NAME / "governance" / "business-rules"
-    if not (br_dir / "GOVERNANCE.md").is_file():
+    if not (br_dir / ".GOVERNANCE.md").is_file():
         raise RouterError("Business Rule Governance is not initialized. Run `ctxscribe governance init` first.")
 
     module_id = module.strip().casefold()

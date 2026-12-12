@@ -12,4 +12,4 @@ Synthesize collected facts, calibrate confidence, and document unchecked areas c
 ## Steps
 1. Cross-check findings against canonical rules and data invariants.
 2. Assign confidence level (`High`, `Medium`, `Low`, `Insufficient Data`) per `../../../.ai/common/CONFIDENCE-LEVELS.md`.
-3. Write final report inside `cases/<YYYY-MM-DD>-<slug>/report.md` following `../../templates/investigation-report.md`.
+3. Write final report inside `cases/<YYYY-MM-DD>-<slug>/report.md` following `../../.templates/investigation-report.md`.

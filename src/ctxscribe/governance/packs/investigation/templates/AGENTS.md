@@ -5,10 +5,10 @@
 ## 1. Load Order
 
 1. Read [`../.ai/common/GUARDRAILS.md`](../.ai/common/GUARDRAILS.md) before reading source code or data.
-2. Open `manifest.json` in this directory and match the user request against workflow `triggers`.
+2. Open `.manifest.json` in this directory and match the user request against workflow `triggers`.
 3. Open only the matched workflow (`workflows/<name>.md`).
 4. Open only the `domains/<module>/` files needed by that workflow.
-5. Open each referenced `capabilities/<cap>/method.md` as you enter its phase.
+5. Open each referenced `.capabilities/<cap>/method.md` as you enter its phase.
 6. Before writing output, check [`../.ai/common/EVIDENCE-STANDARD.md`](../.ai/common/EVIDENCE-STANDARD.md), [`../.ai/common/CONFIDENCE-LEVELS.md`](../.ai/common/CONFIDENCE-LEVELS.md), and [`../.ai/common/OUTPUT-STANDARD.md`](../.ai/common/OUTPUT-STANDARD.md).
 
 ## 2. Pack Rules

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Dotted static names.** Generated files and folders whose content never changes now start with `.`: in `business-rules/` (`.schemas/`, `.templates/`, `.GOVERNANCE.md`, `.RULE-CHANGE-POLICY.md`, `.RULE-PRIORITY.md`) and in the investigation pack (`.capabilities/`, `.templates/`, `.evals/`, `.methodology.md`, `.manifest.json`). Standard agent files (`AGENTS.md`, `README.md`, `SKILL.md`) keep their names. Existing projects are renamed by `ctxscribe migrate` (and automatically by `governance init`, `pack add` and `governance sync`); lock entries are re-keyed, links rewritten, and a name that already exists is never overwritten.
+- `ctxscribe register` now writes a short `.ctxscribe/README.md` (quick start, what each path is, the dot convention). An existing README is never overwritten.
 - New `ctxscribe governance add-rule --module <id> --title "..."` scaffolds `rules/<module>/BR-<MODULE>-NNN/{rule.yaml,rule.md}` from the BRG templates (auto-incremented id, `DRAFT` by default, `RULE-INDEX.md` updated; supports `--dry-run`).
 - The agent skill `ctxscribe-requirement` was renamed `ctxscribe-require`: install with `npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -y`. Remove the old skill folder (`.agents/skills/ctxscribe-requirement`) after upgrading.
 - The analysis cache moved from `.ctxscribe/governance/.doc/modules/` to `.ctxscribe/analysis/` (no more README-only `.doc/` folder), and the redundant `.investigation/domains/_modules.md` table was dropped (`modules.json` and `manifest.json` already list the modules). `ctxscribe migrate` moves existing caches, rebuilds the analysis index and removes the stale table; until then analysis commands fail with `MIGRATION_REQUIRED`.

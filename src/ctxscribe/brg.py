@@ -29,6 +29,7 @@ from .brg_templates import (
     _build_rule_index,
     _build_top_governance_readme,
 )
+from .layout import dot_static_layout, ensure_readme
 from .registry import CONFIG_NAME, get_modules, get_project
 from .rules import yaml_unquote
 
@@ -48,13 +49,15 @@ def init_governance(
 
     gov_dir = root / CONFIG_NAME / "governance"
     br_dir = gov_dir / "business-rules"
-    existed = br_dir.is_dir() and (br_dir / "GOVERNANCE.md").is_file()
+    if not dry_run:
+        dot_static_layout(root / CONFIG_NAME)
+    existed = br_dir.is_dir() and (br_dir / ".GOVERNANCE.md").is_file()
 
     created_files: list[str] = []
 
     dirs_to_create = [
-        br_dir / "schemas",
-        br_dir / "templates",
+        br_dir / ".schemas",
+        br_dir / ".templates",
         br_dir / "changes" / "proposals",
         br_dir / "changes" / "approved",
         br_dir / "changes" / "rejected",
@@ -72,17 +75,17 @@ def init_governance(
     files_map: dict[Path, str] = {
         gov_dir / "README.md": _build_top_governance_readme(project_id),
         br_dir / "README.md": _build_brg_readme(project_id, modules_data),
-        br_dir / "GOVERNANCE.md": _build_brg_governance(project_id),
-        br_dir / "RULE-CHANGE-POLICY.md": _build_brg_change_policy(),
-        br_dir / "RULE-PRIORITY.md": _build_brg_priority(),
+        br_dir / ".GOVERNANCE.md": _build_brg_governance(project_id),
+        br_dir / ".RULE-CHANGE-POLICY.md": _build_brg_change_policy(),
+        br_dir / ".RULE-PRIORITY.md": _build_brg_priority(),
         br_dir / "changelog" / "CHANGELOG.md": _build_brg_changelog(today, modules_data),
-        br_dir / "schemas" / "business-rule.schema.json": _BRG_BUSINESS_RULE_SCHEMA,
-        br_dir / "schemas" / "change-request.schema.json": _BRG_CHANGE_REQUEST_SCHEMA,
-        br_dir / "schemas" / "impact-report.schema.json": _BRG_IMPACT_REPORT_SCHEMA,
-        br_dir / "templates" / "rule.template.yaml": _BRG_RULE_TEMPLATE_YAML,
-        br_dir / "templates" / "rule.template.md": _BRG_RULE_TEMPLATE_MD,
-        br_dir / "templates" / "change.template.yaml": _BRG_CHANGE_TEMPLATE_YAML,
-        br_dir / "templates" / "impact.template.yaml": _BRG_IMPACT_TEMPLATE_YAML,
+        br_dir / ".schemas" / "business-rule.schema.json": _BRG_BUSINESS_RULE_SCHEMA,
+        br_dir / ".schemas" / "change-request.schema.json": _BRG_CHANGE_REQUEST_SCHEMA,
+        br_dir / ".schemas" / "impact-report.schema.json": _BRG_IMPACT_REPORT_SCHEMA,
+        br_dir / ".templates" / "rule.template.yaml": _BRG_RULE_TEMPLATE_YAML,
+        br_dir / ".templates" / "rule.template.md": _BRG_RULE_TEMPLATE_MD,
+        br_dir / ".templates" / "change.template.yaml": _BRG_CHANGE_TEMPLATE_YAML,
+        br_dir / ".templates" / "impact.template.yaml": _BRG_IMPACT_TEMPLATE_YAML,
         gov_dir / ".ai" / "brg" / "BRG-MASTER.md": _BRG_AI_MASTER,
         gov_dir / ".ai" / "brg" / "AI-WORKFLOW.md": _BRG_AI_WORKFLOW,
         gov_dir / ".ai" / "brg" / "IMPACT-ANALYSIS.md": _BRG_AI_IMPACT,
@@ -119,6 +122,9 @@ def init_governance(
             except ValueError:
                 rel_p = str(file_path)
             created_files.append(rel_p)
+
+    if not dry_run and ensure_readme(root / CONFIG_NAME):
+        created_files.append(f"{CONFIG_NAME}/README.md")
 
     base_res = gov_engine.pack_add(
         root,
@@ -160,7 +166,7 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
     gov_dir = root / CONFIG_NAME / "governance"
     br_dir = gov_dir / "business-rules"
 
-    initialized = br_dir.is_dir() and (br_dir / "GOVERNANCE.md").is_file()
+    initialized = br_dir.is_dir() and (br_dir / ".GOVERNANCE.md").is_file()
     rules_dir = br_dir / "rules"
 
     discovered_rules: list[dict[str, Any]] = []

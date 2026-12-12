@@ -13,6 +13,7 @@ from typing import Any
 
 from ._fsutil import atomic_write_text, file_lock
 from ._paths import resolve_data_path
+from .layout import ensure_readme
 
 APP_HOME = (
     Path(os.environ["ARR_HOME"])
@@ -190,6 +191,7 @@ def register_project(project_id: str, name: str, path: str) -> dict[str, Any]:
     modules_path = config_dir / MODULES_NAME
     if not modules_path.exists():
         write_json_atomic(modules_path, default_modules())
+    ensure_readme(config_dir)
     return {
         "project_id": project_id,
         "name": name or project_id,
