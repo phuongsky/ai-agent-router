@@ -69,4 +69,4 @@ when running without a local install.
 For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
 `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `GOVERNANCE_PACK_NOT_FOUND`,
 `VERSION_CONFLICT`, `ROUTER_ERROR`), see
-[skills/requirement-router/references/cli-reference.md](../skills/requirement-router/references/cli-reference.md).
+[skills/ctxscribe-require/references/cli-reference.md](../skills/ctxscribe-require/references/cli-reference.md).

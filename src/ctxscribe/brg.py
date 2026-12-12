@@ -30,6 +30,7 @@ from .brg_templates import (
     _build_top_governance_readme,
 )
 from .registry import CONFIG_NAME, get_modules, get_project
+from .rules import yaml_unquote
 
 
 def init_governance(
@@ -182,8 +183,8 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
 
                 discovered_rules.append({
                     "id": rid_m.group(1).strip() if rid_m else y_path.parent.name,
-                    "title": title_m.group(1).strip() if title_m else "",
-                    "domain": domain_m.group(1).strip() if domain_m else "",
+                    "title": yaml_unquote(title_m.group(1)) if title_m else "",
+                    "domain": yaml_unquote(domain_m.group(1)) if domain_m else "",
                     "category": category_m.group(1).strip() if category_m else "CORE",
                     "priority": priority_m.group(1).strip() if priority_m else "HIGH",
                     "status": status_m.group(1).strip() if status_m else "ACTIVE",

@@ -748,7 +748,7 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
             "- 📋 [Quy tắc quản trị nghiệp vụ (Business Rule Governance)]"
             "(../governance/business-rules/README.md)"
         ),
-        f"- 🤖 [Chỉ thị AI Agent (.agents/requirement-router hoặc AGENTS.md)]({rel_agents})",
+        f"- 🤖 [Chỉ thị AI Agent (.agents/ctxscribe-require hoặc AGENTS.md)]({rel_agents})",
         "",
     ])
 

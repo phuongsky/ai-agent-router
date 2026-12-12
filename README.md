@@ -16,7 +16,7 @@ Requirements: Python 3.11+ or [`uv`](https://docs.astral.sh/uv/getting-started/i
 
 ```bash
 # 1. Install the Skills for this project (add -g to install globally)
-npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -y
+npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -y
 
 # 2. Verify ctxscribe without cloning
 uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe --help
@@ -97,7 +97,7 @@ ctxscribe analysis save  --module general --subject menu-x-display-flow --source
 | Token optimizer (UTO) & storage paths | [docs/token-optimizer.md](docs/token-optimizer.md) |
 | Step-by-step usage guide | [docs/usage.md](docs/usage.md) |
 | IDE & MCP client adapters | [adapters/README.md](adapters/README.md) |
-| Agent skill & full schemas | [skills/requirement-router/SKILL.md](skills/requirement-router/SKILL.md) |
+| Agent skill & full schemas | [skills/ctxscribe-require/SKILL.md](skills/ctxscribe-require/SKILL.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Contributing

@@ -1,0 +1,863 @@
+From de4c798aec730b7460088b087431f1662f12f9e7 Mon Sep 17 00:00:00 2001
+From: c <c@c>
+Date: Sat, 12 Dec 2026 07:51:05 +0700
+Subject: [PATCH] feat: governance add-rule; rename skill to ctxscribe-require
+
+---
+ AGENTS.md                                     |   2 +-
+ CHANGELOG.md                                  |   2 +
+ README.md                                     |   4 +-
+ adapters/README.md                            |   4 +-
+ docs/analysis-cache.md                        |   2 +-
+ docs/cli-reference.md                         |   2 +-
+ docs/concepts.md                              |   6 +-
+ docs/governance.md                            |   3 +-
+ docs/token-optimizer.md                       |   2 +-
+ docs/usage.md                                 |   5 +-
+ skills/arr-investigation/SKILL.md             |   2 +-
+ .../SKILL.md                                  |   4 +-
+ .../references/analysis-cache.md              |   0
+ .../references/cli-reference.md               |  15 +-
+ .../references/context-sync.md                |   2 +-
+ .../references/governance-packs.md            |   0
+ .../references/module-discovery.md            |   0
+ .../references/token-optimizer.md             |   0
+ src/ctxscribe/brg.py                          |   5 +-
+ src/ctxscribe/cli.py                          |  35 +++
+ src/ctxscribe/requirements.py                 |   2 +-
+ src/ctxscribe/rules.py                        | 290 ++++++++++++++++++
+ src/ctxscribe/upgrade.py                      |   2 +-
+ tests/test_add_rule.py                        | 129 ++++++++
+ 24 files changed, 495 insertions(+), 23 deletions(-)
+ rename skills/{requirement-router => ctxscribe-require}/SKILL.md (96%)
+ rename skills/{requirement-router => ctxscribe-require}/references/analysis-cache.md (100%)
+ rename skills/{requirement-router => ctxscribe-require}/references/cli-reference.md (97%)
+ rename skills/{requirement-router => ctxscribe-require}/references/context-sync.md (97%)
+ rename skills/{requirement-router => ctxscribe-require}/references/governance-packs.md (100%)
+ rename skills/{requirement-router => ctxscribe-require}/references/module-discovery.md (100%)
+ rename skills/{requirement-router => ctxscribe-require}/references/token-optimizer.md (100%)
+ create mode 100644 src/ctxscribe/rules.py
+ create mode 100644 tests/test_add_rule.py
+
+diff --git a/AGENTS.md b/AGENTS.md
+index aa3851d..5e15b62 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,6 +1,6 @@
+ # AI Requirement Router — portable agent instructions
+ 
+-For any new or changed software requirement, use the `requirement-router` Agent Skill
++For any new or changed software requirement, use the `ctxscribe-require` Agent Skill
+ to execute the `ctxscribe` JSON CLI (`uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe <command> --json`,
+ or `ctxscribe` directly if installed) — or use the `ai-requirement-router` MCP tools if configured.
+ 
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 24c2341..d0eb880 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,6 +1,8 @@
+ # Changelog
+ 
+ ## Unreleased
++- New `ctxscribe governance add-rule --module <id> --title "..."` scaffolds `rules/<module>/BR-<MODULE>-NNN/{rule.yaml,rule.md}` from the BRG templates (auto-incremented id, `DRAFT` by default, `RULE-INDEX.md` updated; supports `--dry-run`).
++- The agent skill `ctxscribe-requirement` was renamed `ctxscribe-require`: install with `npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -y`. Remove the old skill folder (`.agents/skills/ctxscribe-requirement`) after upgrading.
+ - The analysis cache moved from `.ctxscribe/governance/.doc/modules/` to `.ctxscribe/analysis/` (no more README-only `.doc/` folder), and the redundant `.investigation/domains/_modules.md` table was dropped (`modules.json` and `manifest.json` already list the modules). `ctxscribe migrate` moves existing caches, rebuilds the analysis index and removes the stale table; until then analysis commands fail with `MIGRATION_REQUIRED`.
+ - **Rebrand (2.3.0).** Distribution `ctxaiscribe`; command `ctxscribe` (also `ctxscribe-mcp`, `ctxscribe-adapter`); import package `ctxscribe`; project data directory `.ctxscribe/`. Deprecated aliases kept: `arr`, `arr-mcp`, `uto-mcp`, `uto-adapter` commands and the `requirement_router` import name (re-exports `ctxscribe`, emits `DeprecationWarning`). MCP tool names (`arr_*`, `uto_*`), the `ai-requirement-router` MCP server key, the managed-block markers, `.arr-lock.json` and the skill names are unchanged for compatibility.
+ - New `ctxscribe migrate [--dry-run]` moves `.requirement-router/` to `.ctxscribe/`, re-keys `.arr-lock.json`, updates `modules.json` and `.gitignore`, then re-syncs governance packs, the requirements index and existing context files. Files you edited stay untouched. Until migrated, commands fail with `MIGRATION_REQUIRED`; `ctxscribe upgrade` migrates automatically.
+diff --git a/README.md b/README.md
+index d169d90..9668c2b 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ Requirements: Python 3.11+ or [`uv`](https://docs.astral.sh/uv/getting-started/i
+ 
+ ```bash
+ # 1. Install the Skills for this project (add -g to install globally)
+-npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -y
++npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -y
+ 
+ # 2. Verify ctxscribe without cloning
+ uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe --help
+@@ -97,7 +97,7 @@ ctxscribe analysis save  --module general --subject menu-x-display-flow --source
+ | Token optimizer (UTO) & storage paths | [docs/token-optimizer.md](docs/token-optimizer.md) |
+ | Step-by-step usage guide | [docs/usage.md](docs/usage.md) |
+ | IDE & MCP client adapters | [adapters/README.md](adapters/README.md) |
+-| Agent skill & full schemas | [skills/requirement-router/SKILL.md](skills/requirement-router/SKILL.md) |
++| Agent skill & full schemas | [skills/ctxscribe-require/SKILL.md](skills/ctxscribe-require/SKILL.md) |
+ | Changelog | [CHANGELOG.md](CHANGELOG.md) |
+ 
+ ## Contributing
+diff --git a/adapters/README.md b/adapters/README.md
+index 07a760d..c10b22a 100644
+--- a/adapters/README.md
++++ b/adapters/README.md
+@@ -1,6 +1,6 @@
+ # MCP client adapters
+ 
+-MCP is optional: the `ctxscribe` CLI and the `requirement-router` Skill work without it. To expose the
++MCP is optional: the `ctxscribe` CLI and the `ctxscribe-require` Skill work without it. To expose the
+ tools over MCP, merge the `mcp.json.example` of your client into its MCP configuration
+ (keep existing servers, replace the absolute paths, then restart or reload the MCP host).
+ `ctxscribe adapter detect|generate|apply` can do this automatically for Antigravity, Claude Code and Codex.
+@@ -10,7 +10,7 @@ tools over MCP, merge the `mcp.json.example` of your client into its MCP configu
+ | Antigravity | its MCP server configuration | `antigravity/mcp.json.example` | Run `ctxscribe sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md` (updates existing `AGENTS.md` or creates `.agent/AGENTS.md`); install the Skill if Agent Skills are supported, otherwise put the workflow in project Rules. |
+ | Claude Code | `.mcp.json` at repo root | `claude-code/mcp.json.example` | Or `claude mcp add --transport stdio ai-requirement-router -- "<python>" -m ctxscribe.server`. Context sync updates existing `CLAUDE.md` or creates `.claude/CLAUDE.md` with `@../.agent/AGENTS.md`. |
+ | Codex | `~/.codex/config.toml` | none (see below) | Context sync updates `AGENTS.md` (or creates `.agent/AGENTS.md`). Verify with `codex mcp list`. |
+-| Cursor | `.cursor/mcp.json` | `cursor/mcp.json.example` | Install the Skill, or paste its workflow into `.cursor/rules/requirement-router.mdc`. |
++| Cursor | `.cursor/mcp.json` | `cursor/mcp.json.example` | Install the Skill, or paste its workflow into `.cursor/rules/ctxscribe-require.mdc`. |
+ | Gemini CLI | per Gemini CLI MCP config | none | Same command and args as the generic setup; context sync updates `GEMINI.md` or creates `.gemini/GEMINI.md`. |
+ | VS Code / Copilot | `.vscode/mcp.json` | `vscode-copilot/mcp.json.example` | Enable the server in Copilot Agent mode; config keys vary by VS Code version. |
+ | Windsurf | Windsurf MCP configuration | `windsurf/mcp.json.example` | Copy the workflow from `AGENTS.md` into workspace Rules if it is not loaded automatically. |
+diff --git a/docs/analysis-cache.md b/docs/analysis-cache.md
+index 6ebaa75..c928407 100644
+--- a/docs/analysis-cache.md
++++ b/docs/analysis-cache.md
+@@ -51,4 +51,4 @@ or URLs containing credentials as sources.
+ ## For agents
+ 
+ Rules for agents (list every dependency as a source, add aliases, TL;DR layout):
+-[skills/requirement-router/references/analysis-cache.md](../skills/requirement-router/references/analysis-cache.md).
++[skills/ctxscribe-require/references/analysis-cache.md](../skills/ctxscribe-require/references/analysis-cache.md).
+diff --git a/docs/cli-reference.md b/docs/cli-reference.md
+index 1dc018e..39f256c 100644
+--- a/docs/cli-reference.md
++++ b/docs/cli-reference.md
+@@ -69,4 +69,4 @@ when running without a local install.
+ For complete payload schemas and error codes (`PROJECT_UNRESOLVED`, `PROJECT_NOT_FOUND`,
+ `INVALID_ARGUMENT`, `UNSAFE_PATH`, `INVALID_CONFIGURATION`, `GOVERNANCE_PACK_NOT_FOUND`,
+ `VERSION_CONFLICT`, `ROUTER_ERROR`), see
+-[skills/requirement-router/references/cli-reference.md](../skills/requirement-router/references/cli-reference.md).
++[skills/ctxscribe-require/references/cli-reference.md](../skills/ctxscribe-require/references/cli-reference.md).
+diff --git a/docs/concepts.md b/docs/concepts.md
+index b5a3a87..826ebae 100644
+--- a/docs/concepts.md
++++ b/docs/concepts.md
+@@ -22,13 +22,13 @@ A request "add teacher-in-charge column to student list" remains primarily `stud
+ 
+ ## Codebase Scanning & Automatic Module Discovery
+ 
+-When working in an existing codebase, the `requirement-router` skill can discover business modules automatically instead of requiring you to write `.ctxscribe/modules.json` by hand:
++When working in an existing codebase, the `ctxscribe-require` skill can discover business modules automatically instead of requiring you to write `.ctxscribe/modules.json` by hand:
+ 
+ 1. **Scan workspace**: `ctxscribe scan --json` inspects manifests (`package.json`, `pyproject.toml`, etc.), candidate directories (`src/features/*`, `app/*`, `controllers`, `models`, `routes`), and documentation, while strictly ignoring secret files (`.env*`, keys, tokens) and build outputs.
+ 2. **Propose modules**: The agent groups discovered features into 5–15 business areas (Orders, Reports, Calendar, etc.) with relevant multilingual aliases.
+ 3. **Register modules atomically**: `ctxscribe add-modules --modules-file <file> --json` validates schema and alias uniqueness, skipping existing IDs and preventing collisions without modifying registered modules. All requirements are configured to reside safely inside `.ctxscribe/requirements/<id>/`.
+ 
+-See [module-discovery.md](../skills/requirement-router/references/module-discovery.md) for full discovery heuristics.
++See [module-discovery.md](../skills/ctxscribe-require/references/module-discovery.md) for full discovery heuristics.
+ 
+ ## Classification and Confidence
+ 
+@@ -114,7 +114,7 @@ The router never commits or pushes automatically. The commands work the same in
+ 
+ ## How the agent uses the skill
+ 
+-Using the `requirement-router` skill is simple and fully automated. You do not need to memorize complex CLI commands, as your AI Agent runs the underlying shell operations automatically.
++Using the `ctxscribe-require` skill is simple and fully automated. You do not need to memorize complex CLI commands, as your AI Agent runs the underlying shell operations automatically.
+ 
+ ### 1. Primary Workflow: Natural Chat with Your Agent in Your IDE (Recommended)
+ 
+diff --git a/docs/governance.md b/docs/governance.md
+index 171af47..ef40e01 100644
+--- a/docs/governance.md
++++ b/docs/governance.md
+@@ -12,6 +12,7 @@ ctxscribe governance init                       # create it (never overwrites fi
+ ctxscribe governance pack list                  # available / installed packs
+ ctxscribe governance pack add investigation     # optional root-cause investigation pack
+ ctxscribe governance sync                       # add domain folders for modules added to modules.json
++ctxscribe governance add-rule -m orders -t "Orders above 10M need approval"   # new BR-ORDERS-001 (DRAFT) from the templates
+ ctxscribe governance validate                   # check links and frontmatter (read-only)
+ ctxscribe governance status                     # what is installed (read-only)
+ ```
+@@ -53,4 +54,4 @@ Do not edit managed files by hand. Concurrent `ctxscribe governance` runs are se
+ ## For agents
+ 
+ Load order, frontmatter subset, and safety rules are in the agent-facing reference:
+-[skills/requirement-router/references/governance-packs.md](../skills/requirement-router/references/governance-packs.md).
++[skills/ctxscribe-require/references/governance-packs.md](../skills/ctxscribe-require/references/governance-packs.md).
+diff --git a/docs/token-optimizer.md b/docs/token-optimizer.md
+index 085e68d..8acabdf 100644
+--- a/docs/token-optimizer.md
++++ b/docs/token-optimizer.md
+@@ -136,4 +136,4 @@ Available MCP tools:
+ - `ctxscribe token search`, `inventory`, `audit` and file-based `estimate`/`optimize` only work inside an allowed workspace. Without `UTO_WORKSPACES` that means the current directory tree and registered projects; set `UTO_WORKSPACES` (`;` on Windows, `:` on POSIX) to allow more roots.
+ - Secret-looking files are skipped, and `search` masks likely secrets (private keys, cloud keys, tokens, `password=...`, URL credentials) in snippets and reports the number of redactions.
+ 
+-See the agent-facing reference for tool schemas and storage details: [skills/requirement-router/references/token-optimizer.md](../skills/requirement-router/references/token-optimizer.md).
++See the agent-facing reference for tool schemas and storage details: [skills/ctxscribe-require/references/token-optimizer.md](../skills/ctxscribe-require/references/token-optimizer.md).
+diff --git a/docs/usage.md b/docs/usage.md
+index 0465e11..a1f00d2 100644
+--- a/docs/usage.md
++++ b/docs/usage.md
+@@ -23,7 +23,7 @@ Prerequisites: [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (
+ ### Option A: Use directly from GitHub (no clone needed)
+ ```powershell
+ # Install both Skills globally for Antigravity / Claude Code / Codex (~/.agents/skills/)
+-npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -g -y
++npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -g -y
+ 
+ # (Optional) Install the `ctxscribe` and `ctxscribe-mcp` commands globally
+ uv tool install --force git+https://github.com/phuongsky/ctxaiscribe
+@@ -32,7 +32,7 @@ uv tool install --force git+https://github.com/phuongsky/ctxaiscribe
+ ### Option B: Install from your local checkout (before pushing to GitHub)
+ ```powershell
+ uv tool install --force --editable "e:\Project\ai-requirement-router-ce"
+-Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\requirement-router\*" -Destination "$env:USERPROFILE\.agents\skills\requirement-router\" -Recurse -Force
++Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\ctxscribe-require\*" -Destination "$env:USERPROFILE\.agents\skills\ctxscribe-require\" -Recurse -Force
+ Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\arr-investigation\*" -Destination "$env:USERPROFILE\.agents\skills\arr-investigation\" -Recurse -Force
+ ```
+ 
+@@ -101,6 +101,7 @@ Documents live under `.ctxscribe/governance/` (`business-rules/`, `.ai/common/`,
+ | List available/installed packs | `ctxscribe governance pack list` | Shows `_base`, `investigation`, and installation state |
+ | Install Investigation Pack | `ctxscribe governance pack add investigation` | Scaffolds workflows, capabilities, and domains for `general` and modules that have content (`--all-modules` for every module) |
+ | Sync after adding new modules | `ctxscribe governance sync` | Creates domains for modules that gained a requirement or analysis, preserving user-edited files (`skipped_modified`) |
++| Create a business rule | `ctxscribe governance add-rule -m orders -t "Title" [-d "..."] [-c "constraint"]` | Writes `rules/orders/BR-ORDERS-NNN/{rule.yaml,rule.md}` (status `DRAFT`) and adds it to `RULE-INDEX.md` |
+ | Validate packs & links | `ctxscribe governance validate` | Verifies domain references, links, and conciseness |
+ | View governance overview | `ctxscribe governance status` | Reports rule count, installed packs, and modified seed files |
+ 
+diff --git a/skills/arr-investigation/SKILL.md b/skills/arr-investigation/SKILL.md
+index 94c2a01..cbf1733 100644
+--- a/skills/arr-investigation/SKILL.md
++++ b/skills/arr-investigation/SKILL.md
+@@ -56,7 +56,7 @@ Never preload the entire `.ctxscribe/governance/` directory. Load only what this
+ 3. Match the prompt against workflow `triggers` in `manifest.json` (fall back to `workflows/general-root-cause.md` when no specialized workflow matches) and read **only** that workflow file.
+ 4. Read **only** the `domains/<module-id>/` files required by that workflow (typically `context.md`, `red-flags.md`, `business-rules.md`, `data-sources.md`, plus `entities.md` or `metrics.md` if investigating data models or KPIs). Also check linked files in `../business-rules/` and `../.dbs/` when referenced.
+ 5. Follow `.ctxscribe/governance/.investigation/methodology.md` across its phases, opening each referenced `capabilities/<cap>/method.md` (`explore`, `inquiry`, `sleuth`, `probe`, `research`) only as you enter that phase.
+-   - **Reuse first:** before reading code to understand a flow, run `ctxscribe analysis find --query "<flow or screen>" --module <module-id> --json` and follow its `decision`; reusable "how it works" knowledge discovered during the case is persisted with `ctxscribe analysis save` (separate from the case report, in `.ctxscribe/analysis/`). See `skills/requirement-router/references/analysis-cache.md`.
++   - **Reuse first:** before reading code to understand a flow, run `ctxscribe analysis find --query "<flow or screen>" --module <module-id> --json` and follow its `decision`; reusable "how it works" knowledge discovered during the case is persisted with `ctxscribe analysis save` (separate from the case report, in `.ctxscribe/analysis/`). See `skills/ctxscribe-require/references/analysis-cache.md`.
+    - For read-only code lookup or noisy log analysis, prefer `ctxscribe token search --query "..." --workspace . --json` and `ctxscribe token optimize --file <log> --json` to save tokens while preserving stack traces, SQL errors, and assertions.
+ 6. Before writing output, read:
+    - `.ctxscribe/governance/.ai/common/EVIDENCE-STANDARD.md`
+diff --git a/skills/requirement-router/SKILL.md b/skills/ctxscribe-require/SKILL.md
+similarity index 96%
+rename from skills/requirement-router/SKILL.md
+rename to skills/ctxscribe-require/SKILL.md
+index 6492287..2429c3b 100644
+--- a/skills/requirement-router/SKILL.md
++++ b/skills/ctxscribe-require/SKILL.md
+@@ -1,5 +1,5 @@
+ ---
+-name: requirement-router
++name: ctxscribe-require
+ description: >-
+   Capture, classify, deduplicate, and save software requirements across project modules
+   using AI Requirement Router (`ctxscribe`). Also scans the codebase to discover business modules.
+@@ -42,7 +42,7 @@ When the user states a feature, UI change, business rule or bug fix, run the wor
+ 
+ Do not capture ordinary questions or explanations. Root-cause investigations (`arr-investigation/...`, `.investigation/`) belong to the `arr-investigation` skill; run `ctxscribe save` for them only if the user asks to turn a finding into a requirement.
+ 
+-1. **Resolve the project.** `$ARR list-modules --json`. On `PROJECT_UNRESOLVED`, run `$ARR register . --json` (registers, scans and adds modules in one step; never overwrites custom modules). If several unrelated projects match, ask the user. After a first registration, suggest `ctxscribe governance init` when `.ctxscribe/governance/` is missing.
++1. **Resolve the project.** `$ARR list-modules --json`. On `PROJECT_UNRESOLVED`, run `$ARR register . --json` (registers, scans and adds modules in one step; never overwrites custom modules). If several unrelated projects match, ask the user. After a first registration, suggest `ctxscribe governance init` when `.ctxscribe/governance/` is missing. To create a business rule (BR-xxx) run `ctxscribe governance add-rule --module <id> --title "..." --json`, then fill its `TODO` sections and run `ctxscribe governance validate`.
+ 2. **Pick modules** from `list-modules` by business meaning, not keywords. One primary module, plus `--related` only when materially affected. Never invent module ids.
+ 3. **Deduplicate.** `$ARR search --query "KEYWORDS" --json`. If the scope is already recorded, do not save; report the existing id, module and file.
+ 4. **Classify.** Determine `--module`, `--type` (`feature`, `ui`, `bug`, `rule`, `report`, `permission`, `integration`, ...), a concise `--title`, a faithful `--description`, and testable `--criteria` (only what was stated or clearly implied). Validate: `$ARR classify --request "..." --module ID --type TYPE --json`. On `needs_clarification`, ask one question and stop.
+diff --git a/skills/requirement-router/references/analysis-cache.md b/skills/ctxscribe-require/references/analysis-cache.md
+similarity index 100%
+rename from skills/requirement-router/references/analysis-cache.md
+rename to skills/ctxscribe-require/references/analysis-cache.md
+diff --git a/skills/requirement-router/references/cli-reference.md b/skills/ctxscribe-require/references/cli-reference.md
+similarity index 97%
+rename from skills/requirement-router/references/cli-reference.md
+rename to skills/ctxscribe-require/references/cli-reference.md
+index 76ce627..a32a3d2 100644
+--- a/skills/requirement-router/references/cli-reference.md
++++ b/skills/ctxscribe-require/references/cli-reference.md
+@@ -858,6 +858,19 @@ Regenerate `managed` files (`manifest.json`, `governance.json`, `governance/READ
+ ctxscribe governance sync [--pack PACK_ID] [--project PROJECT_ID] [--dry-run] [--json]
+ ```
+ 
++#### `ctxscribe governance add-rule`
++
++Scaffold a new business rule from the BRG templates. Requires `ctxscribe governance init`. The id is `BR-<MODULE>-NNN` (next free number for that module; `--module core` gives `BR-CORE-NNN`, scope `PLATFORM`). Creates `business-rules/rules/<module>/<id>/rule.yaml` + `rule.md` with `TODO` placeholders and appends a row to `RULE-INDEX.md`. Never overwrites existing rules. New rules start as `DRAFT`; the agent fills the TODOs, then runs `ctxscribe governance validate`.
++
++```bash
++ctxscribe governance add-rule --module MODULE_ID --title "Imperative title" \
++  [--description TEXT] [--constraint TEXT ...] [--priority CRITICAL|HIGH|MEDIUM|LOW] \
++  [--category CORE|PROCESS|CONFIG|TECH] [--status DRAFT|ACTIVE|DEPRECATED|RETIRED] \
++  [--protection STRICT|CONTROLLED|FLEXIBLE] [--project PROJECT_ID] [--dry-run] [--json]
++```
++
++**Response `data`:** `rule_id`, `module`, `status`, `files` (project-relative), `index_updated`, `next_steps`, `dry_run`.
++
+ #### `ctxscribe governance validate`
+ 
+ Cross-platform Python validation of installed packs (`errors` and `warnings`): verifies workflow domains, capabilities, output templates, module domain coverage, relative Markdown link targets, and line-count limits (`AGENTS.md` <= 60 lines, `.md` <= 300 lines):
+@@ -1075,7 +1088,7 @@ ctxscribe analysis index [--project ID] [--json]
+ 
+ ### 18. `ctxscribe upgrade`
+ 
+-Run the full project upgrade pipeline in a single command (`npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -y`, `uv tool install --force ...`, `ctxscribe governance sync`, and `ctxscribe sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`):
++Run the full project upgrade pipeline in a single command (`npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -y`, `uv tool install --force ...`, `ctxscribe governance sync`, and `ctxscribe sync context --targets AGENTS.md,CLAUDE.md,GEMINI.md`):
+ 
+ ```bash
+ uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe upgrade [--global-skills|-g] [--targets AGENTS.md,CLAUDE.md,GEMINI.md] [--source SPEC_OR_PATH] [--inline] [--skip-skills] [--skip-cli] [--skip-governance] [--skip-context] [--dry-run] [--project ID] [--json]
+diff --git a/skills/requirement-router/references/context-sync.md b/skills/ctxscribe-require/references/context-sync.md
+similarity index 97%
+rename from skills/requirement-router/references/context-sync.md
+rename to skills/ctxscribe-require/references/context-sync.md
+index 2eeb19a..bf4e3a4 100644
+--- a/skills/requirement-router/references/context-sync.md
++++ b/skills/ctxscribe-require/references/context-sync.md
+@@ -9,7 +9,7 @@ How to share software requirements across team members and synchronize them into
+ 1. **Git is the Source of Truth**:
+    Requirements and `modules.json` are stored as version-controlled text files in the project repository. Git manages history, branches, merges, and conflict resolution naturally.
+ 2. **Zero Auto-Commit**:
+-   The `requirement-router` skill never automatically stages, commits, pulls, or pushes Git changes. It only runs read-only status checks (`ctxscribe sync status`) and suggests commits to the user.
++   The `ctxscribe-require` skill never automatically stages, commits, pulls, or pushes Git changes. It only runs read-only status checks (`ctxscribe sync status`) and suggests commits to the user.
+ 3. **Deterministic & Lightweight**:
+    Agent context injection via `ctxscribe sync context` writes a deterministic index into `AGENTS.md` bounded by `<!-- arr:begin v1 -->` and `<!-- arr:end -->`. It keeps the block under 2 KiB so it fits easily within instruction budgets (such as Codex's 32 KiB cap).
+ 4. **Offline & Privacy First**:
+diff --git a/skills/requirement-router/references/governance-packs.md b/skills/ctxscribe-require/references/governance-packs.md
+similarity index 100%
+rename from skills/requirement-router/references/governance-packs.md
+rename to skills/ctxscribe-require/references/governance-packs.md
+diff --git a/skills/requirement-router/references/module-discovery.md b/skills/ctxscribe-require/references/module-discovery.md
+similarity index 100%
+rename from skills/requirement-router/references/module-discovery.md
+rename to skills/ctxscribe-require/references/module-discovery.md
+diff --git a/skills/requirement-router/references/token-optimizer.md b/skills/ctxscribe-require/references/token-optimizer.md
+similarity index 100%
+rename from skills/requirement-router/references/token-optimizer.md
+rename to skills/ctxscribe-require/references/token-optimizer.md
+diff --git a/src/ctxscribe/brg.py b/src/ctxscribe/brg.py
+index 7c549c0..32e61f7 100644
+--- a/src/ctxscribe/brg.py
++++ b/src/ctxscribe/brg.py
+@@ -30,6 +30,7 @@ from .brg_templates import (
+     _build_top_governance_readme,
+ )
+ from .registry import CONFIG_NAME, get_modules, get_project
++from .rules import yaml_unquote
+ 
+ 
+ def init_governance(
+@@ -182,8 +183,8 @@ def get_governance_status(project_id: str) -> dict[str, Any]:
+ 
+                 discovered_rules.append({
+                     "id": rid_m.group(1).strip() if rid_m else y_path.parent.name,
+-                    "title": title_m.group(1).strip() if title_m else "",
+-                    "domain": domain_m.group(1).strip() if domain_m else "",
++                    "title": yaml_unquote(title_m.group(1)) if title_m else "",
++                    "domain": yaml_unquote(domain_m.group(1)) if domain_m else "",
+                     "category": category_m.group(1).strip() if category_m else "CORE",
+                     "priority": priority_m.group(1).strip() if priority_m else "HIGH",
+                     "status": status_m.group(1).strip() if status_m else "ACTIVE",
+diff --git a/src/ctxscribe/cli.py b/src/ctxscribe/cli.py
+index 4749710..9ee5d51 100644
+--- a/src/ctxscribe/cli.py
++++ b/src/ctxscribe/cli.py
+@@ -9,6 +9,7 @@ from pathlib import Path
+ from typing import Any, NoReturn
+ 
+ from . import __version__, agent_adapters, analysis, core, migrate, token_optimizer, upgrade
++from . import rules as gov_rules
+ from .governance import engine as gov_engine
+ 
+ 
+@@ -221,6 +222,25 @@ def build_parser() -> argparse.ArgumentParser:
+     gov_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
+     _add_json_flag(gov_status_p)
+ 
++    gov_rule_p = gov_sub.add_parser(
++        "add-rule",
++        help="Create a new business rule (rule.yaml + rule.md) from the BRG templates",
++    )
++    gov_rule_p.add_argument("--module", "-m", required=True, help="Module ID, or `core` for platform rules")
++    gov_rule_p.add_argument("--title", "-t", required=True, help="Imperative rule title (min 5 chars)")
++    gov_rule_p.add_argument("--description", "-d", default="", help="Rule statement / intent")
++    gov_rule_p.add_argument(
++        "--constraint", "-c", action="append", default=[], dest="constraints",
++        help="Mandatory constraint (repeatable)",
++    )
++    gov_rule_p.add_argument("--priority", choices=gov_rules.PRIORITIES, default="HIGH")
++    gov_rule_p.add_argument("--category", choices=gov_rules.CATEGORIES, default="PROCESS")
++    gov_rule_p.add_argument("--status", choices=gov_rules.STATUSES, default="DRAFT")
++    gov_rule_p.add_argument("--protection", choices=gov_rules.PROTECTIONS, default="CONTROLLED")
++    gov_rule_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
++    gov_rule_p.add_argument("--dry-run", action="store_true", help="Preview without writing files")
++    _add_json_flag(gov_rule_p)
++
+     gov_pack_p = gov_sub.add_parser("pack", help="Manage governance packs")
+     gov_pack_sub = gov_pack_p.add_subparsers(
+         dest="pack_command", required=True, parser_class=JsonArgumentParser,
+@@ -736,6 +756,21 @@ def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
+     if cmd == "status":
+         return core.get_governance_status(project["id"])
+ 
++    if cmd == "add-rule":
++        return gov_rules.add_rule(
++            project,
++            modules,
++            module=args.module,
++            title=args.title,
++            description=args.description,
++            constraints=args.constraints,
++            priority=args.priority,
++            category=args.category,
++            status=args.status,
++            protection=args.protection,
++            dry_run=getattr(args, "dry_run", False),
++        )
++
+     if cmd == "pack":
+         pcmd = args.pack_command
+         if pcmd == "list":
+diff --git a/src/ctxscribe/requirements.py b/src/ctxscribe/requirements.py
+index 67b413b..d557336 100644
+--- a/src/ctxscribe/requirements.py
++++ b/src/ctxscribe/requirements.py
+@@ -748,7 +748,7 @@ def generate_requirements_index(project_id: str) -> dict[str, Any]:
+             "- 📋 [Quy tắc quản trị nghiệp vụ (Business Rule Governance)]"
+             "(../governance/business-rules/README.md)"
+         ),
+-        f"- 🤖 [Chỉ thị AI Agent (.agents/requirement-router hoặc AGENTS.md)]({rel_agents})",
++        f"- 🤖 [Chỉ thị AI Agent (.agents/ctxscribe-require hoặc AGENTS.md)]({rel_agents})",
+         "",
+     ])
+ 
+diff --git a/src/ctxscribe/rules.py b/src/ctxscribe/rules.py
+new file mode 100644
+index 0000000..4520495
+--- /dev/null
++++ b/src/ctxscribe/rules.py
+@@ -0,0 +1,290 @@
++"""``ctxscribe governance add-rule``: scaffold a new BRG business rule from the templates."""
++from __future__ import annotations
++
++import json
++import re
++from datetime import UTC, datetime
++from pathlib import Path
++from typing import Any
++
++from ._fsutil import atomic_write_text
++from .registry import CONFIG_NAME, InvalidConfiguration, RouterError
++
++PRIORITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
++CATEGORIES = ("CORE", "PROCESS", "CONFIG", "TECH")
++STATUSES = ("DRAFT", "ACTIVE", "DEPRECATED", "RETIRED")
++PROTECTIONS = ("STRICT", "CONTROLLED", "FLEXIBLE")
++
++CORE_MODULE = "core"
++_SAFE_PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9 _.,()/+\-]*")
++_INDEX_ROW = re.compile(r"(?m)^\| \*\*BR-[A-Z0-9]+-\d{3,}\*\* \|.*$")
++
++
++def yaml_scalar(value: str) -> str:
++    """Render ``value`` as a YAML scalar: plain when trivially safe, JSON-quoted otherwise."""
++    value = " ".join(value.split())
++    if _SAFE_PLAIN.fullmatch(value) and value.lower() not in {"true", "false", "null", "yes", "no"}:
++        return value
++    return json.dumps(value, ensure_ascii=False)
++
++
++def yaml_unquote(value: str) -> str:
++    """Inverse of :func:`yaml_scalar` for the double-quoted form."""
++    value = value.strip()
++    if len(value) >= 2 and value[0] == value[-1] == '"':
++        try:
++            decoded = json.loads(value)
++        except ValueError:
++            return value[1:-1]
++        return str(decoded)
++    return value
++
++
++def domain_code(module_id: str) -> str:
++    """``order-items`` -> ``ORDERITEMS`` (the ``<DOMAIN>`` part of ``BR-<DOMAIN>-001``)."""
++    code = re.sub(r"[^A-Za-z0-9]", "", module_id).upper()
++    if not code:
++        raise InvalidConfiguration(f"Cannot derive a rule domain code from module {module_id!r}")
++    return code
++
++
++def next_rule_id(rules_dir: Path, code: str) -> str:
++    """Return the next free ``BR-<code>-NNN`` id by scanning every rules/**/ directory."""
++    pattern = re.compile(rf"BR-{re.escape(code)}-(\d{{3,}})")
++    highest = 0
++    if rules_dir.is_dir():
++        for path in rules_dir.rglob("BR-*"):
++            match = pattern.fullmatch(path.name)
++            if match:
++                highest = max(highest, int(match.group(1)))
++    return f"BR-{code}-{highest + 1:03d}"
++
++
++def _bullets(items: list[str], indent: str = "  ") -> str:
++    return "\n".join(f"{indent}- {yaml_scalar(i)}" for i in items)
++
++
++def build_rule_yaml(
++    *,
++    rule_id: str,
++    title: str,
++    domain: str,
++    module_name: str,
++    scope: str,
++    category: str,
++    priority: str,
++    status: str,
++    protection: str,
++    description: str,
++    constraints: list[str],
++    today: str,
++) -> str:
++    desc = " ".join(description.split()) or "TODO: describe the intent and domain constraints."
++    cons = constraints or ["TODO: add the mandatory invariant(s) of this rule."]
++    return f"""id: {rule_id}
++title: {yaml_scalar(title)}
++version: 1.0.0
++domain: {yaml_scalar(domain)}
++scope: {scope}
++category: {category}
++priority: {priority}
++status: {status}
++
++protection:
++  level: {protection}
++  allow_override: false
++  approval_required: true
++
++description: >
++  {desc}
++
++business_constraints:
++{_bullets(cons)}
++
++preconditions:
++  - TODO: prerequisite conditions before the action.
++
++postconditions:
++  - TODO: guaranteed system state after a successful action.
++
++implementation:
++  modules:
++    - {yaml_scalar(module_name)}
++  services: []
++  entities: []
++
++dependencies:
++  rules:
++    - BR-CORE-001
++  modules:
++    - Core
++
++tests:
++  required: true
++  test_ids:
++    - {rule_id}-T01
++    - {rule_id}-T02
++
++ownership:
++  business_owner: BusinessManager
++  technical_owner: TechnicalLead
++
++change_policy:
++  proposal_required: true
++  review_required: true
++  approval_timing: BEFORE_MERGE
++
++metadata:
++  created_at: "{today}"
++  created_by: ctxscribe
++  last_updated: "{today}"
++  tags:
++    - business-rule
++    - {module_name.lower().replace(" ", "-")}
++"""
++
++
++def build_rule_md(
++    *,
++    rule_id: str,
++    title: str,
++    module_name: str,
++    description: str,
++    constraints: list[str],
++) -> str:
++    statement = " ".join(description.split()) or "TODO: precise, unambiguous definition of the rule."
++    cons = "\n".join(f"- {c}" for c in constraints) or "- TODO: constraint that must never be bypassed."
++    return f"""# {rule_id}
++## {title}
++
++### 1. Business Objective
++TODO: why this rule exists and what value it protects.
++
++### 2. Business Rule Statement
++{statement}
++
++### 3. Mandatory Constraints
++{cons}
++
++### 4. Allowed Operations
++- TODO
++
++### 5. Forbidden Operations
++- TODO
++
++### 6. Affected Modules
++- {module_name}
++
++### 7. Implementation Reference
++- Services: TODO
++- Entities / Data Models: TODO
++
++### 8. Test Requirements
++- `{rule_id}-T01`: Valid happy-path test.
++- `{rule_id}-T02`: Boundary / invariant violation test.
++
++### 9. Change Policy
++Changes to this rule require a formal Change Request and approval prior to merge.
++
++### 10. Version History
++- 1.0.0: Initial draft.
++"""
++
++
++def _update_index(index_path: Path, row: str) -> bool:
++    """Append ``row`` to the RULE-INDEX catalog table and refresh the summary counters."""
++    if not index_path.is_file():
++        return False
++    text = index_path.read_text(encoding="utf-8")
++    rows = list(_INDEX_ROW.finditer(text))
++    if not rows:
++        return False
++    if row.split("|")[1].strip() in text:
++        return False
++    end = rows[-1].end()
++    text = text[:end] + "\n" + row + text[end:]
++    total = len(_INDEX_ROW.findall(text))
++    strict = len(re.findall(r"(?m)^\| \*\*BR-.*\| STRICT \|", text))
++    text = re.sub(r"(\*\*Total Active Rules:\*\* )\d+", rf"\g<1>{total}", text)
++    text = re.sub(r"(\*\*Protected Rules \(`STRICT`\):\*\* )\d+", rf"\g<1>{strict}", text)
++    atomic_write_text(index_path, text)
++    return True
++
++
++def add_rule(
++    project: dict[str, Any],
++    modules: list[dict[str, Any]],
++    *,
++    module: str,
++    title: str,
++    description: str = "",
++    constraints: list[str] | None = None,
++    priority: str = "HIGH",
++    category: str = "PROCESS",
++    status: str = "DRAFT",
++    protection: str = "CONTROLLED",
++    dry_run: bool = False,
++) -> dict[str, Any]:
++    """Create ``rules/<module>/BR-<DOMAIN>-NNN/{rule.yaml,rule.md}`` and register it in the index."""
++    title = " ".join(title.split())
++    if len(title) < 5:
++        raise RouterError("--title must be at least 5 characters")
++    root = Path(project["root"]).resolve()
++    br_dir = root / CONFIG_NAME / "governance" / "business-rules"
++    if not (br_dir / "GOVERNANCE.md").is_file():
++        raise RouterError("Business Rule Governance is not initialized. Run `ctxscribe governance init` first.")
++
++    module_id = module.strip().casefold()
++    if module_id == CORE_MODULE:
++        module_name, scope = "Core", "PLATFORM"
++    else:
++        known = {str(m.get("id", "")).casefold(): m for m in modules}
++        if module_id not in known:
++            choices = ", ".join(sorted(known)) or "(none)"
++            raise RouterError(f"Unknown module {module!r}. Registered modules: {choices}, or `core`.")
++        module_name, scope = str(known[module_id].get("name") or module_id), "MODULE"
++
++    rules_dir = br_dir / "rules"
++    code = domain_code(module_id)
++    rule_id = next_rule_id(rules_dir, code)
++    rule_dir = rules_dir / module_id / rule_id
++    if rule_dir.exists():
++        raise RouterError(f"Rule directory already exists: {rule_dir}")
++
++    today = datetime.now(UTC).strftime("%Y-%m-%d")
++    cons = [" ".join(c.split()) for c in (constraints or []) if c.strip()]
++    yaml_text = build_rule_yaml(
++        rule_id=rule_id, title=title, domain=module_name, module_name=module_name, scope=scope,
++        category=category, priority=priority, status=status, protection=protection,
++        description=description, constraints=cons, today=today,
++    )
++    md_text = build_rule_md(
++        rule_id=rule_id, title=title, module_name=module_name, description=description, constraints=cons,
++    )
++    rel_md = f"rules/{module_id}/{rule_id}/rule.md"
++    row = (
++        f"| **{rule_id}** | {title.replace('|', '/')} | {module_name} | {category} | {priority} | "
++        f"{protection} | `{status}` | [`rule.md`]({rel_md}) |"
++    )
++
++    files = [rule_dir / "rule.yaml", rule_dir / "rule.md"]
++    index_updated = False
++    if not dry_run:
++        atomic_write_text(files[0], yaml_text)
++        atomic_write_text(files[1], md_text)
++        index_updated = _update_index(br_dir / "RULE-INDEX.md", row)
++
++    return {
++        "project_id": project["id"],
++        "dry_run": dry_run,
++        "rule_id": rule_id,
++        "module": module_id,
++        "status": status,
++        "files": [p.relative_to(root).as_posix() for p in files],
++        "index_updated": index_updated,
++        "next_steps": [
++            f"Fill the TODO sections in {rel_md} and rule.yaml",
++            "Run `ctxscribe governance validate`",
++            "Set status to ACTIVE through the change-request workflow once approved",
++        ],
++    }
+diff --git a/src/ctxscribe/upgrade.py b/src/ctxscribe/upgrade.py
+index 4360f8e..07edad6 100644
+--- a/src/ctxscribe/upgrade.py
++++ b/src/ctxscribe/upgrade.py
+@@ -13,7 +13,7 @@ from .governance import engine as gov_engine
+ 
+ DEFAULT_REPO_SPEC = "phuongsky/ctxaiscribe"
+ DEFAULT_GIT_SOURCE = f"git+https://github.com/{DEFAULT_REPO_SPEC}"
+-DEFAULT_SKILLS = ("requirement-router", "arr-investigation")
++DEFAULT_SKILLS = ("ctxscribe-require", "arr-investigation")
+ DEFAULT_TARGETS = ("AGENTS.md", "CLAUDE.md", "GEMINI.md")
+ 
+ 
+diff --git a/tests/test_add_rule.py b/tests/test_add_rule.py
+new file mode 100644
+index 0000000..3c6a376
+--- /dev/null
++++ b/tests/test_add_rule.py
+@@ -0,0 +1,129 @@
++"""``ctxscribe governance add-rule`` creates template-based rules with sequential ids."""
++from __future__ import annotations
++
++import contextlib
++import io
++import json
++import os
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++from unittest import mock
++
++SRC_DIR = Path(__file__).resolve().parents[1] / "src"
++if str(SRC_DIR) not in sys.path:
++    sys.path.insert(0, str(SRC_DIR))
++
++from ctxscribe import cli, core, rules
++
++
++class AddRuleTestCase(unittest.TestCase):
++    def setUp(self) -> None:
++        self._tmp = tempfile.TemporaryDirectory()
++        tmp = Path(self._tmp.name)
++        self.project = tmp / "demo-crm"
++        self.project.mkdir()
++        self._cwd = Path.cwd()
++        self._patches = [
++            mock.patch.object(core, "APP_HOME", tmp / "home"),
++            mock.patch.object(core, "REGISTRY_PATH", tmp / "home" / "projects.json"),
++            mock.patch.dict(os.environ, {"UTO_WORKSPACES": str(tmp)}, clear=False),
++        ]
++        for p in self._patches:
++            p.start()
++        self.run_cli(["register", "."])
++        batch = tmp / "mods.json"
++        batch.write_text(
++            json.dumps([{
++                "id": "orders",
++                "name": "Orders",
++                "file": ".ctxscribe/requirements/orders/orders-requirement.md",
++                "aliases": ["order"],
++            }]),
++            encoding="utf-8",
++        )
++        self.run_cli(["add-modules", "--project", "demo-crm", "--modules-file", str(batch)])
++        self.rules_dir = self.project / ".ctxscribe/governance/business-rules/rules"
++
++    def tearDown(self) -> None:
++        os.chdir(self._cwd)
++        for p in reversed(self._patches):
++            p.stop()
++        self._tmp.cleanup()
++
++    def run_cli(self, argv: list[str]) -> tuple[int, dict]:
++        os.chdir(self.project)
++        out = io.StringIO()
++        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
++            rc = cli.main(argv)
++        return rc, json.loads(out.getvalue().strip())
++
++    def test_requires_initialized_governance(self) -> None:
++        rc, payload = self.run_cli(["governance", "add-rule", "-m", "orders", "-t", "Approve big orders"])
++        self.assertEqual(rc, 1)
++        self.assertIn("governance init", payload["error"]["message"])
++
++    def test_creates_sequential_rules_and_updates_index(self) -> None:
++        self.run_cli(["governance", "init"])
++        rc, first = self.run_cli(
++            ["governance", "add-rule", "--module", "orders",
++             "--title", "Orders above 10M need manager approval: always",
++             "--description", "Large orders require sign-off.",
++             "-c", "Never auto-approve above threshold", "--priority", "CRITICAL"],
++        )
++        self.assertEqual(rc, 0, first)
++        data = first["data"]
++        self.assertEqual(data["rule_id"], "BR-ORDERS-001")
++        self.assertEqual(data["status"], "DRAFT")
++        self.assertTrue(data["index_updated"])
++        rule_dir = self.rules_dir / "orders" / "BR-ORDERS-001"
++        yaml_text = (rule_dir / "rule.yaml").read_text(encoding="utf-8")
++        self.assertIn("id: BR-ORDERS-001", yaml_text)
++        self.assertIn('title: "Orders above 10M need manager approval: always"', yaml_text)
++        self.assertIn("priority: CRITICAL", yaml_text)
++        self.assertIn("- Never auto-approve above threshold", yaml_text)
++        self.assertIn("BR-ORDERS-001-T01", (rule_dir / "rule.md").read_text(encoding="utf-8"))
++
++        _, second = self.run_cli(["governance", "add-rule", "-m", "orders", "-t", "Refunds need a reason"])
++        self.assertEqual(second["data"]["rule_id"], "BR-ORDERS-002")
++
++        index = (self.project / ".ctxscribe/governance/business-rules/RULE-INDEX.md").read_text(encoding="utf-8")
++        self.assertIn("BR-ORDERS-001", index)
++        self.assertIn("BR-ORDERS-002", index)
++        self.assertIn("**Total Active Rules:** 3", index)  # BR-CORE-001 + 2 new
++
++        _, status = self.run_cli(["governance", "status"])
++        by_id = {r["id"]: r for r in status["data"]["rules"]}
++        self.assertEqual(by_id["BR-ORDERS-001"]["title"], "Orders above 10M need manager approval: always")
++        self.assertEqual(by_id["BR-ORDERS-001"]["priority"], "CRITICAL")
++        self.assertEqual(by_id["BR-ORDERS-002"]["status"], "DRAFT")
++
++        _, validated = self.run_cli(["governance", "validate"])
++        self.assertTrue(validated["data"]["ok"], validated)
++
++    def test_dry_run_and_validation(self) -> None:
++        self.run_cli(["governance", "init"])
++        rc, dry = self.run_cli(["governance", "add-rule", "-m", "orders", "-t", "Dry run rule", "--dry-run"])
++        self.assertEqual(rc, 0)
++        self.assertTrue(dry["data"]["dry_run"])
++        self.assertFalse((self.rules_dir / "orders").exists())
++
++        rc, bad_module = self.run_cli(["governance", "add-rule", "-m", "ghost", "-t", "Some rule title"])
++        self.assertEqual(rc, 1)
++        self.assertIn("Unknown module", bad_module["error"]["message"])
++
++        rc, _ = self.run_cli(["governance", "add-rule", "-m", "orders", "-t", "abc"])
++        self.assertEqual(rc, 1)
++
++        rc, core_rule = self.run_cli(["governance", "add-rule", "-m", "core", "-t", "Audit every login"])
++        self.assertEqual(rc, 0)
++        self.assertEqual(core_rule["data"]["rule_id"], "BR-CORE-002")
++
++    def test_yaml_scalar_roundtrip(self) -> None:
++        for text in ("Plain title here", 'Has "quotes" and: colon', "# hash start", "yes"):
++            self.assertEqual(rules.yaml_unquote(rules.yaml_scalar(text)), text)
++
++
++if __name__ == "__main__":
++    unittest.main()
+-- 
+2.43.0
+

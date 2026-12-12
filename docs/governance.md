@@ -12,6 +12,7 @@ ctxscribe governance init                       # create it (never overwrites fi
 ctxscribe governance pack list                  # available / installed packs
 ctxscribe governance pack add investigation     # optional root-cause investigation pack
 ctxscribe governance sync                       # add domain folders for modules added to modules.json
+ctxscribe governance add-rule -m orders -t "Orders above 10M need approval"   # new BR-ORDERS-001 (DRAFT) from the templates
 ctxscribe governance validate                   # check links and frontmatter (read-only)
 ctxscribe governance status                     # what is installed (read-only)
 ```
@@ -53,4 +54,4 @@ Do not edit managed files by hand. Concurrent `ctxscribe governance` runs are se
 ## For agents
 
 Load order, frontmatter subset, and safety rules are in the agent-facing reference:
-[skills/requirement-router/references/governance-packs.md](../skills/requirement-router/references/governance-packs.md).
+[skills/ctxscribe-require/references/governance-packs.md](../skills/ctxscribe-require/references/governance-packs.md).

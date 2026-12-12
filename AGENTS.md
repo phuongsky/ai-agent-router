@@ -1,6 +1,6 @@
 # AI Requirement Router — portable agent instructions
 
-For any new or changed software requirement, use the `requirement-router` Agent Skill
+For any new or changed software requirement, use the `ctxscribe-require` Agent Skill
 to execute the `ctxscribe` JSON CLI (`uvx --from git+https://github.com/phuongsky/ctxaiscribe ctxscribe <command> --json`,
 or `ctxscribe` directly if installed) — or use the `ai-requirement-router` MCP tools if configured.
 

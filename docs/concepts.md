@@ -22,13 +22,13 @@ A request "add teacher-in-charge column to student list" remains primarily `stud
 
 ## Codebase Scanning & Automatic Module Discovery
 
-When working in an existing codebase, the `requirement-router` skill can discover business modules automatically instead of requiring you to write `.ctxscribe/modules.json` by hand:
+When working in an existing codebase, the `ctxscribe-require` skill can discover business modules automatically instead of requiring you to write `.ctxscribe/modules.json` by hand:
 
 1. **Scan workspace**: `ctxscribe scan --json` inspects manifests (`package.json`, `pyproject.toml`, etc.), candidate directories (`src/features/*`, `app/*`, `controllers`, `models`, `routes`), and documentation, while strictly ignoring secret files (`.env*`, keys, tokens) and build outputs.
 2. **Propose modules**: The agent groups discovered features into 5–15 business areas (Orders, Reports, Calendar, etc.) with relevant multilingual aliases.
 3. **Register modules atomically**: `ctxscribe add-modules --modules-file <file> --json` validates schema and alias uniqueness, skipping existing IDs and preventing collisions without modifying registered modules. All requirements are configured to reside safely inside `.ctxscribe/requirements/<id>/`.
 
-See [module-discovery.md](../skills/requirement-router/references/module-discovery.md) for full discovery heuristics.
+See [module-discovery.md](../skills/ctxscribe-require/references/module-discovery.md) for full discovery heuristics.
 
 ## Classification and Confidence
 
@@ -114,7 +114,7 @@ The router never commits or pushes automatically. The commands work the same in 
 
 ## How the agent uses the skill
 
-Using the `requirement-router` skill is simple and fully automated. You do not need to memorize complex CLI commands, as your AI Agent runs the underlying shell operations automatically.
+Using the `ctxscribe-require` skill is simple and fully automated. You do not need to memorize complex CLI commands, as your AI Agent runs the underlying shell operations automatically.
 
 ### 1. Primary Workflow: Natural Chat with Your Agent in Your IDE (Recommended)
 

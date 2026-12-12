@@ -51,4 +51,4 @@ or URLs containing credentials as sources.
 ## For agents
 
 Rules for agents (list every dependency as a source, add aliases, TL;DR layout):
-[skills/requirement-router/references/analysis-cache.md](../skills/requirement-router/references/analysis-cache.md).
+[skills/ctxscribe-require/references/analysis-cache.md](../skills/ctxscribe-require/references/analysis-cache.md).

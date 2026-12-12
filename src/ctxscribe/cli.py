@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from . import __version__, agent_adapters, analysis, core, migrate, token_optimizer, upgrade
+from . import rules as gov_rules
 from .governance import engine as gov_engine
 
 
@@ -220,6 +221,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gov_status_p.add_argument("--project", default=None, help="Project ID (defaults to CWD)")
     _add_json_flag(gov_status_p)
+
+    gov_rule_p = gov_sub.add_parser(
+        "add-rule",
+        help="Create a new business rule (rule.yaml + rule.md) from the BRG templates",
+    )
+    gov_rule_p.add_argument("--module", "-m", required=True, help="Module ID, or `core` for platform rules")
+    gov_rule_p.add_argument("--title", "-t", required=True, help="Imperative rule title (min 5 chars)")
+    gov_rule_p.add_argument("--description", "-d", default="", help="Rule statement / intent")
+    gov_rule_p.add_argument(
+        "--constraint", "-c", action="append", default=[], dest="constraints",
+        help="Mandatory constraint (repeatable)",
+    )
+    gov_rule_p.add_argument("--priority", choices=gov_rules.PRIORITIES, default="HIGH")
+    gov_rule_p.add_argument("--category", choices=gov_rules.CATEGORIES, default="PROCESS")
+    gov_rule_p.add_argument("--status", choices=gov_rules.STATUSES, default="DRAFT")
+    gov_rule_p.add_argument("--protection", choices=gov_rules.PROTECTIONS, default="CONTROLLED")
+    gov_rule_p.add_argument("--project", default=None, help="Project ID (defaults to CWD project)")
+    gov_rule_p.add_argument("--dry-run", action="store_true", help="Preview without writing files")
+    _add_json_flag(gov_rule_p)
 
     gov_pack_p = gov_sub.add_parser("pack", help="Manage governance packs")
     gov_pack_sub = gov_pack_p.add_subparsers(
@@ -735,6 +755,21 @@ def _handle_governance(args: argparse.Namespace) -> dict[str, Any]:
 
     if cmd == "status":
         return core.get_governance_status(project["id"])
+
+    if cmd == "add-rule":
+        return gov_rules.add_rule(
+            project,
+            modules,
+            module=args.module,
+            title=args.title,
+            description=args.description,
+            constraints=args.constraints,
+            priority=args.priority,
+            category=args.category,
+            status=args.status,
+            protection=args.protection,
+            dry_run=getattr(args, "dry_run", False),
+        )
 
     if cmd == "pack":
         pcmd = args.pack_command

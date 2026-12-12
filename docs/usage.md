@@ -23,7 +23,7 @@ Prerequisites: [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (
 ### Option A: Use directly from GitHub (no clone needed)
 ```powershell
 # Install both Skills globally for Antigravity / Claude Code / Codex (~/.agents/skills/)
-npx skills add phuongsky/ctxaiscribe --skill requirement-router arr-investigation -g -y
+npx skills add phuongsky/ctxaiscribe --skill ctxscribe-require arr-investigation -g -y
 
 # (Optional) Install the `ctxscribe` and `ctxscribe-mcp` commands globally
 uv tool install --force git+https://github.com/phuongsky/ctxaiscribe
@@ -32,7 +32,7 @@ uv tool install --force git+https://github.com/phuongsky/ctxaiscribe
 ### Option B: Install from your local checkout (before pushing to GitHub)
 ```powershell
 uv tool install --force --editable "e:\Project\ai-requirement-router-ce"
-Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\requirement-router\*" -Destination "$env:USERPROFILE\.agents\skills\requirement-router\" -Recurse -Force
+Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\ctxscribe-require\*" -Destination "$env:USERPROFILE\.agents\skills\ctxscribe-require\" -Recurse -Force
 Copy-Item -Path "e:\Project\ai-requirement-router-ce\skills\arr-investigation\*" -Destination "$env:USERPROFILE\.agents\skills\arr-investigation\" -Recurse -Force
 ```
 
@@ -101,6 +101,7 @@ Documents live under `.ctxscribe/governance/` (`business-rules/`, `.ai/common/`,
 | List available/installed packs | `ctxscribe governance pack list` | Shows `_base`, `investigation`, and installation state |
 | Install Investigation Pack | `ctxscribe governance pack add investigation` | Scaffolds workflows, capabilities, and domains for `general` and modules that have content (`--all-modules` for every module) |
 | Sync after adding new modules | `ctxscribe governance sync` | Creates domains for modules that gained a requirement or analysis, preserving user-edited files (`skipped_modified`) |
+| Create a business rule | `ctxscribe governance add-rule -m orders -t "Title" [-d "..."] [-c "constraint"]` | Writes `rules/orders/BR-ORDERS-NNN/{rule.yaml,rule.md}` (status `DRAFT`) and adds it to `RULE-INDEX.md` |
 | Validate packs & links | `ctxscribe governance validate` | Verifies domain references, links, and conciseness |
 | View governance overview | `ctxscribe governance status` | Reports rule count, installed packs, and modified seed files |
 
